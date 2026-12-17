@@ -2,12 +2,12 @@
 
 Self-balancing two-wheel robot on a generic **STM32F103C8T6 "Blue Pill"** with hand-wired discrete modules (MPU-6050 IMU, TB6612 motor/power board, dual encoders, HC-05 Bluetooth, HC-SR04 ultrasonic, SSD1306 OLED).
 
-I designed the balance control. The cascaded loop runs in the **MPU-6050 data-ready interrupt at 100 Hz** on the on-chip **DMP** output, so the cart stays upright independent of the RTOS scheduler. The firmware runs on the Blue Pill with the hardware connections listed below. Around the control loop I wrote the TB6612 motor driver and the Bluetooth command set. I also rewrote the flash save and fixed the problems listed under [Engineering notes](#engineering-notes).
+I designed the balance control. The cascaded loop runs in the **MPU-6050 interrupt** on the on-chip **DMP** output, so the cart stays upright independent of the RTOS scheduler. I measured the interrupt at 199.8 Hz; the DMP delivers a new attitude on every other one, 100 times a second ([measurements](../README.md#timing-measured-on-the-cart)). The firmware runs on the Blue Pill with the hardware connections listed below. Around the control loop I wrote the TB6612 motor driver and the Bluetooth command set. I also rewrote the flash save and fixed the problems listed under [Engineering notes](#engineering-notes).
 
 | | |
 |---|---|
 | **MCU** | STM32F103C8T6 (Cortex-M3, 72 MHz, 64 KB flash / 20 KB RAM) |
-| **Toolchain** | Keil MDK µVision 5 · Arm Compiler 5 (V5.06) |
+| **Toolchain** | Keil MDK µVision 5.43a · Arm Compiler 6 |
 | **Library / RTOS** | STM32F10x StdPeriph + FreeRTOS V9 (heap_4, 8 KB heap) |
 | **Status** | Running on hardware — balancing, remote drive, live tuning & flash config verified |
 
@@ -23,7 +23,7 @@ I designed the balance control. The cascaded loop runs in the **MPU-6050 data-re
 
 ## Features
 
-- **Cascaded balance control** — inner **angle PD** (tilt + gyro) + outer **velocity PI** (encoders) + **turn PD** (yaw rate), summed into the motor command at **100 Hz** inside `EXTI9_5_IRQHandler` (`Robot/ax_balance.c`). I set the IMU axis and motor signs for this cart and tuned the gains by hand: `Kp 950 / Kd 50`, `vKp 4600 / vKi 4400`.
+- **Cascaded balance control** — inner **angle PD** (tilt + gyro) + outer **velocity PI** (encoders) + **turn PD** (yaw rate), summed into the motor command inside `EXTI9_5_IRQHandler` (`Robot/ax_balance.c`) on every IMU interrupt, measured at 199.8 Hz. I set the IMU axis and motor signs for this cart and tuned the gains by hand: `Kp 950 / Kd 50`, `vKp 2300 / vKi 4400`.
 - **Motor dead-zone compensation** — my addition. It adds the wheels' minimum-turn PWM to every non-zero command so small corrections actually move the cart, eliminating the static-friction **limit-cycle wobble** that no Kp/Kd value can remove.
 - **Live PID tuning over Bluetooth** — the Bluetooth interface accepts single-character commands. Select a gain (`1`–`5`) and step it with `+`/`-`; flip the velocity sign live (`Y`). A 6-channel plot streams on USART1. No recompile.
 - **Flash-persisted config** — Configuration is stored in internal flash. `W` saves the gains, dead zone, midpoint and velocity sign to the last flash page, with the valid marker written last. A **read-back check** shows `S` (saved) or `X` (failed) on the OLED, and `L` when a saved config loaded at boot. The midpoint always boots at 0, so a stale saved value can't break startup. `Z` erases.
@@ -74,11 +74,23 @@ Full tuning procedure: **[TUNING.en.md](TUNING.en.md)** (English) · **[TUNING.m
 
 ## Build & flash
 
-1. Open `Project/xproject.uvprojx` in **Keil µVision 5** (device `STM32F103CB`; install the `Keil.STM32F1xx_DFP` pack if prompted).
-2. **Build** (`F7`).
-3. Flash over **SWD** (PA13/PA14) — ST-Link or CMSIS-DAP. *(Lower the SWD clock to ~1 MHz if programming fails on long/clone wiring.)*
+1. I open `Project/xproject.uvprojx` in **Keil MDK 5.43a** with **Arm Compiler 6** and the `Keil.STM32F1xx_DFP` 2.4.1 pack (device `STM32F103CB`).
+2. I select `XTARK_ROBOT` for a regular build or `XTARK_ROBOT_TIMING` to enable `AX_TIMING_PROBE=1`, then build with **F7**. Both targets use `USE_STDPERIPH_DRIVER`, `STM32F10X_MD` and `startup_stm32f10x_md.s`.
+3. I flash over **SWD** (PA13/PA14) with ST-Link or CMSIS-DAP. If programming fails on long wires, I lower the SWD clock to about 1 MHz. After flashing with my ST-Link V2 the board stays silent until I press RESET once.
 
-Build symbols `USE_STDPERIPH_DRIVER, STM32F10X_MD`; startup `startup_stm32f10x_md.s`.
+The images are about 36 KB, so the 32 KB MDK Lite edition cannot link them. I use the free MDK Community license, which has no size limit.
+
+### Measuring loop timing
+
+The `XTARK_ROBOT_TIMING` target sets `AX_TIMING_PROBE=1` (see `Robot/ax_timing.h`). The balance ISR then drives **PA0** high while it runs and reads the DWT cycle counter at its start and end. `Control_Task` prints the two numbers on USART1 at 230400 baud as `TP <period_cycles> <duration_cycles>`; divide by 72 for µs. `TD <n>` counts samples dropped when the buffer was full. The regular target builds none of this.
+
+- **Cycle counter:** `python tools/timing_capture.py COM3 --seconds 300 --out run.csv`, then `python tools/timing_report.py run.csv --out-prefix run`.
+- **Push test:** with the cart balancing, record with `timing_capture.py` while pushing it, then `python tools/push_report.py run_plot.csv --out-prefix push` finds the pushes that start from a still cart and reports peak tilt and settling time.
+- **Logic analyzer:** ADALM2000 DIO0 on PA5 (IMU INT), DIO1 on PA0, grounds joined. `python tools/m2k_capture.py out_dir --count 100` reads 100 buffers of 0.42 s at 10 MS/s with the `iio_readdev` tool that comes with Scopy, saves each one as a PulseView `.sr` file, and prints the interrupt period, the interrupt-to-ISR latency and the PA0 pulse width. `tools/la_report.py` reads a single PulseView `.sr` or Scopy CSV capture.
+
+After a debug session, Keil leaves the DWT counter switched off and every line reads `TP 0 0`. Press RESET with the debugger idle before measuring.
+
+The results are in the [top-level README](../README.md#timing-measured-on-the-cart) and the raw data in [measurements/2026-12-16](../measurements/2026-12-16/README.md).
 
 ---
 

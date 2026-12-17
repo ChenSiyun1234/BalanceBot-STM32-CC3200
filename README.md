@@ -4,9 +4,45 @@ A two-wheel robot that balances on its own and drives over Bluetooth.
 
 | Balancing and taking a push | Status screen |
 |:---:|:---:|
-| <img src="STM32/images/stm32_balancing.gif" width="240" alt="BalanceBot balancing while a finger pushes it"> | <img src="STM32/images/stm32_oled.jpg" width="300" alt="BalanceBot OLED status screen"> |
+| <img src="STM32/images/stm32_balancing.gif" width="240" alt="BalanceBot balancing while a finger pushes it"> | <img src="STM32/images/stm32_oled.jpg" width="360" alt="BalanceBot OLED showing tilt, gains and the loaded-config flag"> |
 
-I built this on a TARKBOT R3T chassis. I designed the balance control: an angle loop, a speed loop and a turn loop that run 100 times a second off the IMU's data-ready interrupt. I also moved it onto an STM32F103 "Blue Pill" with hand-wired modules, wrote new motor and Bluetooth drivers for it, and got the cart to stand up and stay up.
+I built this on a TARKBOT R3T chassis. I designed the balance control: an angle loop, a speed loop and a turn loop that run inside the IMU's interrupt, 200 times a second (measured below). I also moved it onto an STM32F103 "Blue Pill" with hand-wired modules, wrote new motor and Bluetooth drivers for it, and got the cart to stand up and stay up.
+
+## Timing, measured on the cart
+
+| Bench setup, Scopy showing the live signals | Probe wires on the Blue Pill |
+|:---:|:---:|
+| <img src="STM32/images/timing_bench.gif" width="470" alt="Laptop running Scopy with live logic-analyzer traces from the robot, which is wired to an ADALM2000 and an ST-Link"> | <img src="STM32/images/probe_wiring.jpg" width="330" alt="Blue Pill with jumper wires on A0, A5 and the SWD header"> |
+
+The config said 100 Hz, but I had never checked what the loop actually does, so I timed the balance interrupt two ways. A timing build reads the Cortex-M3 cycle counter (DWT) at the start and end of the ISR and streams both numbers over the UART. The same build drives PA0 high while the ISR runs, and an ADALM2000 logic analyzer watches PA0 next to the IMU's interrupt line. The two methods agree to within 0.2 µs.
+
+| What | Wheels off the floor | Balancing, being pushed | How |
+|---|---|---|---|
+| ISR rate | 199.8 Hz (every 5.005 ms) | 199.8 Hz | DWT |
+| ISR execution time | 0.32 ms without a new IMU sample, up to 2.42 ms with one | 0.31 to 0.34 ms, up to 2.34 ms | DWT, checked against the PA0 pulse width |
+| Worst case share of the 5 ms period | 48% | 47% | DWT |
+| IMU interrupt to ISR start | 1.4 to 5.0 µs, 99.9% under 2 µs | not measured | logic analyzer |
+| Period jitter | std 36 µs, worst +223 / −216 µs | std 36 µs, worst ±0.25 ms | DWT |
+| CPU time in the ISR | 27% | 26% | DWT |
+| Interrupts recorded | 93,901 (8,347 on the analyzer) | 46,807 | |
+
+Three things I didn't expect:
+
+- The IMU's DMP produces a new attitude 100 times a second, but its interrupt fires 200 times a second. Every other ISR finds no new sample and runs the three loops on the previous angle. That is where the two execution times come from, and the "100 Hz" was the sensor's output rate, not the loop rate.
+- The large period outliers, a few per second, are already on the IMU's interrupt line. The MCU adds only microseconds of latency, so this jitter is in the sensor's interrupt timing, not something FreeRTOS or the other interrupts add.
+- The speed loop was written for a 10 ms step. With the real 5 ms step, the wheel speed it computed, and the telemetry, came out at half the true value, and the remote-drive target moved twice as fast as commanded. I now take the step from the measured rate (`PID_RATE 200`), halved the speed gain, and convert gains saved in flash the old way, so the balance loops give exactly the same output as before. The push test below ran on this firmware.
+
+<img src="STM32/images/scopy_isr_12ms.png" width="860" alt="Scopy capture: IMU interrupt every 5 ms, PA0 high for 2.4 ms then 0.32 ms, alternating">
+
+<img src="STM32/images/scopy_latency.png" width="860" alt="Scopy capture at 100 MS/s: PA0 goes high 1.5 microseconds after the IMU interrupt falls">
+
+### Push test
+
+<img src="STM32/images/push_response.png" width="640" alt="Eleven pushes overlaid: tilt jumps 7 to 11 degrees and the cart stops swinging within about a second; wheel speed spikes and returns to zero">
+
+With the cart balancing on the floor I pushed it about 20 times. Eleven of the pushes started from a still cart, so the script can line them up: the tilt went 7 to 11° from where it was resting (median 9.9°), and the cart stopped swinging after a median of 1.0 s, the slowest after 2.3 s. "Stopped swinging" means the tilt stayed inside a 2° band for half a second. The cart often ends at a slightly different lean, because the speed loop is still pulling it back to where it started.
+
+The wheels-off-the-floor runs are from 16 December 2026 and the balancing run from 17 December. Raw captures, the scripts and how to rerun them are in [measurements/2026-12-16](measurements/2026-12-16/README.md) and [measurements/2026-12-17](measurements/2026-12-17/README.md).
 
 ## What I did
 
