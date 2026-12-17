@@ -51,9 +51,9 @@ Full tuning procedure: **[TUNING.en.md](TUNING.en.md)** (English) · **[TUNING.m
 
 ## Wiring
 
-<img src="images/schematic_stm32.png" width="920" alt="STM32 connection schematic — MCU pins wired to every module, with power rails">
+<img src="images/wiring_boards.png" width="860" alt="Wiring of the STM32 build: Blue Pill, XTARK MD220A driver board, encoder motors, MPU-6050, HC-05, HC-SR04 and OLED">
 
-<sub>↑ full connection schematic · also: a [pin-out card](images/pinout_stm32.png) showing every Blue-Pill header pin.</sub>
+<sub>↑ how the boards connect · also: the [pin-level schematic](images/schematic_stm32.png) and a [pin-out card](images/pinout_stm32.png) of every Blue Pill header pin.</sub>
 
 **Key signals** — summary only; wire from the full guide **[WIRING.en.md](WIRING.en.md)** (English) · **[WIRING.md](WIRING.md)** (中文), which has the full table, power-rail plan, and 5 V-tolerance cautions:
 
