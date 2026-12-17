@@ -26,9 +26,11 @@ Listings/
 *.dep
 *.crf
 *.axf
+*.o
 *.scvd
 *.iex
 *.htm
+STM32/Project/RTE/
 
 # ─── OS / editor ─────────────────────────────────────────────
 Thumbs.db
@@ -36,3 +38,6 @@ desktop.ini
 .DS_Store
 *~
 .vscode/
+
+# Python
+__pycache__/

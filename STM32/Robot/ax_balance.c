@@ -30,6 +30,8 @@
  */
 #include "ax_balance.h"
 #include "ax_robot.h"
+#define AX_TIMING_IMPLEMENTATION
+#include "ax_timing.h"
 
 volatile uint32_t g_balance_isr_cnt = 0;   /* DEBUG: increments each data-ready balance ISR */
 
@@ -57,10 +59,12 @@ void EXTI9_5_IRQHandler(void)
     int32_t wheel_pwm_l, wheel_pwm_r;   /* int32 so the mix + dead-zone offset can never overflow
                                            int16 and sign-flip into a full-reverse spike (the value is
                                            clamped to +/-3600 below before it reaches the motor). */
+    AX_TIMING_ISR_LOCALS()
 
     if (EXTI_GetITStatus(EXTI_Line5) != RESET)
     {
         EXTI_ClearITPendingBit(EXTI_Line5);
+        AX_TIMING_ISR_BEGIN()
         g_balance_isr_cnt++;   /* DEBUG: count data-ready events to measure the loop rate */
 
         /* read the IMU via the DMP */
@@ -138,6 +142,7 @@ void EXTI9_5_IRQHandler(void)
 
         Balance_PutDown();      /* auto-restart when set near the midpoint and nudged */
         Balance_FallProtect();  /* kill motors if tilt > 45 deg from the midpoint */
+        AX_TIMING_ISR_END()
     }
 }
 

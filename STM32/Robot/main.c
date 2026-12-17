@@ -21,6 +21,7 @@
 #include <stdio.h>
 #include "ax_robot.h"
 #include "ax_cfg.h"
+#include "ax_timing.h"
 
 #define START_TASK_PRIO		1
 #define START_STK_SIZE		256
@@ -79,6 +80,10 @@ int main(void)
 	AX_ENCODER_B_Init();                       /* TIM3 remap PB4/PB5 */
 
 	OLED_Init();
+
+#if AX_TIMING_PROBE
+	AX_TIMING_Init();
+#endif
 
 	/* Hold the balance output off until the DMP is up, so a spurious data-ready
 	   INT during DMP init can't drive the motors from a garbage angle. */
