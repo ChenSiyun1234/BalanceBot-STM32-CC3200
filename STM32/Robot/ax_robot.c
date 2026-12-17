@@ -60,7 +60,8 @@ int16_t  ax_balance_kd = 50;     /* user-tuned working value */
 
 int16_t  ax_velocity = 0;
 int16_t  ax_velocity_out;
-int16_t  ax_velocity_kp = 4600;  /* user-tuned working value (2026-06-16) */
+int16_t  ax_velocity_kp = 2300;  /* tuned as 4600 (2026-06-16) when wheel speed read half its true value; halved
+                                    with the 200 Hz time-base fix so the loop output is unchanged */
 int16_t  ax_velocity_ki = 4400;  /* user-tuned working value (2026-06-16) */
 
 int16_t  ax_turn_gyro;
@@ -82,11 +83,12 @@ int16_t  ax_turn_kd = 5000;
  * puts code there). Values are 16-bit half-words; a magic word marks a valid set.
  *
  * NOTE: erase/program stalls the CPU and must not run code from flash, so save/
- * erase run with interrupts disabled (the 100 Hz balance ISR pauses for ~tens of
+ * erase run with interrupts disabled (the balance ISR pauses for ~tens of
  * ms). Do 'W'/'Z' while HOLDING the cart - it will twitch briefly during the write.
  * =========================================================================== */
 #define CFG_ADDR        ((uint32_t)0x0800FC00)
-#define CFG_MAGIC       ((uint16_t)0xB6C8)
+#define CFG_MAGIC       ((uint16_t)0xB6C9)   /* configs saved after the 200 Hz time-base fix */
+#define CFG_MAGIC_V1    ((uint16_t)0xB6C8)   /* older configs: vKp was in the old units (2x) */
 
 #define CFG_OFF_MAGIC   0    /* half-word slots */
 #define CFG_OFF_BKP     1
@@ -111,7 +113,9 @@ volatile uint8_t g_cfg_state = 0;
 
 void AX_CFG_Load(void)
 {
-	if (cfg_rd(CFG_OFF_MAGIC) != CFG_MAGIC)
+	uint16_t magic = cfg_rd(CFG_OFF_MAGIC);
+
+	if (magic != CFG_MAGIC && magic != CFG_MAGIC_V1)
 		return;                              /* nothing valid stored -> keep code defaults */
 
 	ax_balance_kp   = (int16_t)cfg_rd(CFG_OFF_BKP);
@@ -129,6 +133,8 @@ void AX_CFG_Load(void)
 	if (ax_balance_kp  < 0) ax_balance_kp  = 0;
 	if (ax_balance_kd  < 0) ax_balance_kd  = 0;
 	if (ax_velocity_kp < 0) ax_velocity_kp = 0;
+	if (magic == CFG_MAGIC_V1)
+		ax_velocity_kp /= 2;                 /* old units: wheel speed used to read half its true value */
 	if (ax_velocity_ki < 0) ax_velocity_ki = 0;
 	if (ax_turn_kp     < 0) ax_turn_kp     = 0;
 	if (ax_turn_kd     < 0) ax_turn_kd     = 0;

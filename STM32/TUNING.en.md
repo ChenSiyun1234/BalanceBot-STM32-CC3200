@@ -30,11 +30,11 @@ A self-balancing cart is fundamentally an **inverted pendulum**: its center of m
 
 The core idea is simple: **whichever way the cart leans, drive the wheels that way to move the pivot (the wheels) back under the center of mass and catch it again.** Just like balancing a broom on your palm — as the broom tips forward, your hand moves forward.
 
-Doing this well takes more than just "catching the fall." A cart that stands stably for a long time *and* obeys drive/turn commands needs **several** control loops working together. This firmware uses a **cascaded** structure, running at **100 Hz**.
+Doing this well takes more than just "catching the fall." A cart that stands stably for a long time *and* obeys drive/turn commands needs **several** control loops working together. This firmware uses a **cascaded** structure, running on every IMU interrupt (measured at **199.8 Hz**).
 
 ### 1.2 Where the control loop runs, and how fast
 
-Balance control does **not** run inside a FreeRTOS task — it runs inside the **MPU6050 data-ready interrupt**. The MPU6050's DMP raises an interrupt on PA5 every 10 ms (100 Hz) (EXTI Line 5 / `EXTI9_5_IRQHandler()`, the handler tests `EXTI_GetITStatus(EXTI_Line5)`). The benefit: **no matter how the RTOS schedules tasks, the balance loop runs rock-solid at a hardware-timed 100 Hz.**
+Balance control does **not** run inside a FreeRTOS task — it runs inside the **MPU6050 data-ready interrupt**. The MPU6050 raises an interrupt on PA5 every 5 ms (measured 199.8 Hz; the DMP has a new attitude on every other one, 100 Hz) (EXTI Line 5 / `EXTI9_5_IRQHandler()`, the handler tests `EXTI_GetITStatus(EXTI_Line5)`). The benefit: **no matter how the RTOS schedules tasks, the balance loop runs at the sensor's hardware-timed rate.**
 
 What happens on each interrupt:
 
@@ -206,11 +206,11 @@ Note that `FallProtect` (kills the motors past 45°) and `PutDown` (auto-restart
 Build and flash the firmware to the STM32F103C8T6. Default state after flashing (from the source):
 
 - `ax_velocity_enable = 1` and `ax_turn_enable = 0` → **the velocity loop is ON by default and the turn loop is OFF**. The angle and velocity loops run together at boot; the turn loop's output is held cleared until you enable it. Bluetooth `V` toggles the velocity loop, `T` toggles the turn loop — for isolating a fault, work **one extra loop at a time** (e.g. turn the velocity loop OFF to debug the angle loop alone).
-- Default gains (`ax_robot.c`): balance **Kp=950, Kd=50**; velocity **Kp=4600, Ki=4400**; motor **deadzone=120**; turn **Kp=1000, Kd=5000**. (These are the user-tuned working values as of 2026-06-16.)
+- Default gains (`ax_robot.c`): balance **Kp=950, Kd=50**; velocity **Kp=2300, Ki=4400** (4600 before the December 2026 time-base fix, same loop output); motor **deadzone=120**; turn **Kp=1000, Kd=5000**. (These are the user-tuned working values as of 2026-06-16.)
 - `ax_velocity_sign` default = **−1 (brake)** — the velocity-loop polarity that makes the motors fight a pushed wheel. Flip it live with `Y`, save it with `W`.
 - `ax_robot_move_enable = 1` (armed).
 
-> The angle loop is at its tuned working point (balance **Kp=950, Kd=50**), the velocity loop at **Kp=4600, Ki=4400**. These are already the `ax_robot.c` defaults. Tuned values can be saved into on-chip flash with Bluetooth **`W`** (survives power-off and re-flashing of the firmware), and **`Z`** erases the saved config so the next boot uses the code defaults.
+> The angle loop is at its tuned working point (balance **Kp=950, Kd=50**), the velocity loop at **Kp=2300, Ki=4400**. These are already the `ax_robot.c` defaults. Tuned values can be saved into on-chip flash with Bluetooth **`W`** (survives power-off and re-flashing of the firmware), and **`Z`** erases the saved config so the next boot uses the code defaults.
 
 ### 3.2 Connect Android Bluetooth for live commands (HC-05)
 
@@ -366,13 +366,13 @@ This step only confirms the encoders **are working**; the sign is settled in Pha
 
 > **Step 0: set the sign with the "brake test" (still on the stand! the only reliable criterion).** With the velocity loop on (`V1`) and the turn loop off (`T0`), set `vKi=0` leaving only vKp. Push a wheel by hand either way — the motor must **fight back (brake)**, and ch5 must be **opposite** to your push. ✅ Fights back = sign correct, go tune gains. ❌ If the wheel **runs away in the direction you pushed**, ch5 slamming toward ±limit with the same sign as your push = **positive feedback** → **press `Y` to flip the velocity sign live** (then `W` to save), or flip the `ax_wheel_vel_l` / `ax_wheel_vel_r` lines in `ax_balance.c` together (keeping them one positive, one negative — left/right mirror) and re-build. Safety net: the velocity output is clamped to ±3000, so even a reversed sign won't slam-runaway the way it used to.
 
-1. Once the sign is confirmed, **tune vKp** (Bluetooth `3` selects velocity Kp, step 200):
+1. Once the sign is confirmed, **tune vKp** (Bluetooth `3` selects velocity Kp, step 100):
    - Raise it from a smaller value. vKp "pulls back the moment it moves."
    - Too small → obvious drift, can't brake; too large → the cart **shuffles back and forth in place (a low-frequency oscillation)**. Raise it until "drift is mostly suppressed but it hasn't started shuffling yet."
 2. **Then tune vKi** (Bluetooth `4` selects velocity Ki, step 100; **start at 0 and add gradually**):
    - vKi removes **long-term drift and steady-state position error**, **pinning the cart at the spot**.
    - Too small → the cart slowly floats away, doesn't settle cleanly; too large → **slow back-and-forth oscillation / return overshoot**. Watch ch5 each step up: at rest it should not slowly climb toward saturation. Raise until "after release the cart actively returns to the start and stops solidly."
-3. Iterate between vKp / vKi. Target waveform: **ch1 near 0, ch3/ch4 hugging 0 at rest**; a nudge and it returns and stops on its own. The cart ships at vKp=4600, vKi=4400.
+3. Iterate between vKp / vKi. Target waveform: **ch1 near 0, ch3/ch4 hugging 0 at rest**; a nudge and it returns and stops on its own. The cart ships at vKp=2300, vKi=4400.
 
 > Reiterate: the velocity loop has only **vKp, vKi — no vKd**. Don't go looking for a velocity-derivative — it doesn't exist (see the red box in 1.3).
 
@@ -477,7 +477,7 @@ Open `self-balancing-cart/STM32/Robot/ax_robot.c` and set these variables' initi
 | `ax_middle_angle` | mechanical midpoint (raw 0.01°, copy the OLED `M:`) | copy from OLED |
 | `ax_balance_kp` | angle-loop Kp (copy OLED `P:`) | `950` |
 | `ax_balance_kd` | angle-loop Kd (copy OLED `D:`) | `50` |
-| `ax_velocity_kp` | velocity-loop Kp (copy OLED `vP:`) | `4600` |
+| `ax_velocity_kp` | velocity-loop Kp (copy OLED `vP:`) | `2300` |
 | `ax_velocity_ki` | velocity-loop Ki (copy OLED `vI:`) | `4400` |
 | `ax_deadzone` | motor dead-zone PWM | `120` |
 | `ax_turn_kp` | turn-loop Kp | `1000` |

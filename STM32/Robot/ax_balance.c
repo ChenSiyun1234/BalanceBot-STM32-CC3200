@@ -1,8 +1,8 @@
 /* ax_balance.c - self-balancing control (STM32F103C8T6)
  *
  * My control design:
- * a cascaded angle-PD + velocity-PI + turn-PD loop running at 100 Hz inside the
- * MPU6050 data-ready interrupt (DMP, EXTI line 5). For this cart in particular:
+ * a cascaded angle-PD + velocity-PI + turn-PD loop running inside the MPU6050
+ * interrupt (DMP, EXTI line 5), 200 times a second (measured 199.8 Hz). For this cart in particular:
  *
  *   1. IMU axis: this cart's forward/back tilt is rotation about the Y axis, so
  *      the balance angle/rate use the DMP PITCH outputs angle[1] / gyro[1].
@@ -51,7 +51,8 @@ void Balance_FallProtect(void);
 void Balance_PutDown(void);
 void Balance_AutoMidpoint(void);
 
-/* MPU6050 INT (PA5/EXTI line 5), fires every 10 ms (100 Hz) when DMP data is ready */
+/* MPU6050 INT (PA5/EXTI line 5), fires every 5 ms (measured 199.8 Hz); the DMP has a new
+   quaternion on every other interrupt, so half the runs reuse the previous angle */
 void EXTI9_5_IRQHandler(void)
 {
     static float balance_angle, balance_gyro, turn_gyro;
@@ -180,8 +181,8 @@ int16_t Balance_VelocityCtl(int16_t t_vx, float r_vx)
     velocity_bias_update = 0 - r_vx;
     velocity_bias = (velocity_bias * 0.6f) + (velocity_bias_update * 0.4f);   /* low-pass */
 
-    velocity_integral += velocity_bias * 0.01f;                /* 10 ms step */
-    velocity_target = t_vx * 0.001f * 0.01f;
+    velocity_integral += velocity_bias * CONTROL_DT;           /* metres per ISR step */
+    velocity_target = t_vx * 0.001f * CONTROL_DT;              /* mm/s target -> metres per step */
     velocity_integral += velocity_target;
 
     /* hold the integral at 0 whenever disarmed OR while vKi==0 (the whole P-only
@@ -298,8 +299,8 @@ void Balance_AutoMidpoint(void)
       || ax_robot_vx != 0 || ax_robot_vw != 0
       || dev > 500 || dev < -500
       || ax_balance_gyro > 500 || ax_balance_gyro < -500
-      || ax_wheel_vel_l > 0.03 || ax_wheel_vel_l < -0.03
-      || ax_wheel_vel_r > 0.03 || ax_wheel_vel_r < -0.03
+      || ax_wheel_vel_l > 0.06 || ax_wheel_vel_l < -0.06      /* 4+ encoder counts per step, */
+      || ax_wheel_vel_r > 0.06 || ax_wheel_vel_r < -0.06      /* the same gate as before the 200 Hz fix */
       || ax_velocity_out >= VEL_OUT_LIMIT || ax_velocity_out <= -VEL_OUT_LIMIT )
     {
         wmin = 32767; wmax = -32768; wcnt = 0;          /* reset the window */
@@ -316,7 +317,7 @@ void Balance_AutoMidpoint(void)
         return;
     }
 
-    if (wcnt >= 150)                                   /* ~1.5 s of clean small oscillation */
+    if (wcnt >= 150)                                   /* 150 ISR steps, ~0.75 s of clean small oscillation */
     {
         center = (int16_t)(((int32_t)wmin + wmax) / 2);
         step   = (int16_t)((center - ax_middle_angle) / 4);        /* slew 1/4 of the way... */

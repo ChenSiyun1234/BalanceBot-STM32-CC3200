@@ -23,7 +23,7 @@ I designed the control in `STM32/Robot/ax_balance.c`. I set the IMU axis and mot
                                                             |          output clamp)
   gyro (yaw) --------------------------------> turn PD -----+
 
-  The whole loop runs at 100 Hz inside the IMU's data-ready interrupt.
+  The whole loop runs inside the IMU's interrupt, measured at 199.8 Hz.
 ```
 
 The angle loop keeps the cart upright. The speed loop brakes a pushed cart and pulls it back toward where it started. The turn loop steers; it's off by default and the `T` command turns it on. Remote commands and the ultrasonic avoidance routine only set the speed and turn targets. They never drive the motors directly.

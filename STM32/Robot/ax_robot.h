@@ -38,7 +38,8 @@
 
 #define  PI           3.1416
 #define  SQRT3        1.732
-#define  PID_RATE     100
+#define  PID_RATE     200      /* balance ISR rate = IMU interrupt rate, measured 199.8 Hz (2026-12-16) */
+#define  CONTROL_DT   (1.0f / PID_RATE)   /* seconds per balance ISR */
 
 #define  VBAT_40P    710
 #define  VBAT_20P    675

@@ -29,7 +29,7 @@ void AX_CTL_Cmd(void)
 {
 	static uint8_t sel = 0;                  /* which gain +/- adjusts: 0..4 */
 	int16_t      *gain[5] = { &ax_balance_kp, &ax_balance_kd, &ax_velocity_kp, &ax_velocity_ki, &ax_deadzone };
-	const int16_t step[5] = { 50, 5, 200, 100, 10 };
+	const int16_t step[5] = { 50, 5, 100, 100, 10 };   /* vKp step halved with the 200 Hz time-base fix */
 	const int16_t gmax[5] = { 9999, 999, 20000, 20000, 2000 };   /* caps match the OLED field widths (Kp 4-digit,
 	                                                                Kd 3-digit, vKp/vKi 5-digit, Z 4-digit) so no display truncation; all < int16 max */
 	uint8_t c;

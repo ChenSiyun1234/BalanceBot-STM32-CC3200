@@ -4,7 +4,7 @@ English — see [中文](WIRING.md) for the Chinese version.
 
 > This build uses one generic **STM32F103C8T6 "Blue Pill"**, plus the chassis's own
 > **TK-TB6612-MD220A driver/power board** + **MPU6050 (GY-521) + JiangXie SSD1306 I²C OLED + HC-05 Bluetooth + HC-SR04 ultrasonic**.
-> The balance control runs **inside the MPU6050 data-ready interrupt (PA5 → EXTI9_5, falling edge, 100 Hz)**, and attitude is solved by the vendor board's on-board **DMP** (quaternion → pitch/yaw).
+> The balance control runs **inside the MPU6050 data-ready interrupt (PA5 → EXTI9_5, falling edge, measured 199.8 Hz)**, and attitude is solved by the vendor board's on-board **DMP** (quaternion → pitch/yaw).
 >
 > ⚠️ This document follows the **pins actually compiled into the firmware** (`Driver/*.c`). The old OpenCTR / RCT6 wiring is obsolete — do not follow it.
 >
@@ -179,7 +179,7 @@ The encoder signals are **5 V** on the MD220A (its on-board Hall supply is hard-
 | **GND** | **Common ground** | |
 | **SCL** | **PB10** | Soft I²C clock (module has ~4.7k pull-ups to VCC) |
 | **SDA** | **PB11** | Soft I²C data |
-| **INT** | **PA5** | Data-ready interrupt → EXTI9_5 falling edge, **the 100 Hz balance loop is triggered by this** |
+| **INT** | **PA5** | Data-ready interrupt → EXTI9_5 falling edge, **the balance loop (measured 199.8 Hz) is triggered by this** |
 | **AD0** | Ground/float | Address = 0x68 |
 | **XDA / XCL** | Not connected | Auxiliary I²C, unused in this project |
 
@@ -260,7 +260,7 @@ UART **must cross over**: module TXD → MCU RX, MCU TX → module RXD.
 
 **Velocity-sign brake test (the method for setting the sign):** in velocity-only mode, push a wheel by hand — the motor must **fight you (brake)** and channel 5 must oppose the push. If it *assists* the push instead, press `Y` to flip the sign; save with `W`.
 
-**Default gains** (from `ax_robot.c`): balance Kp = 950, Kd = 50; velocity vKp = 4600, vKi = 4400; motor dead-zone = 120; turn Kp = 1000, Kd = 5000. Velocity loop ON by default; turn loop OFF by default; velocity sign default = −1 (brake).
+**Default gains** (from `ax_robot.c`): balance Kp = 950, Kd = 50; velocity vKp = 2300, vKi = 4400; motor dead-zone = 120; turn Kp = 1000, Kd = 5000. Velocity loop ON by default; turn loop OFF by default; velocity sign default = −1 (brake).
 
 ### Step 7: HC-SR04 ultrasonic
 

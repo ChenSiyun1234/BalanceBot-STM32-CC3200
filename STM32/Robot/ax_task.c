@@ -1,8 +1,8 @@
 /* ax_task.c - FreeRTOS tasks for the STM32F103C8T6 balance cart.
  *
  * The self-balancing loop does NOT live here - it runs in the MPU6050
- * data-ready interrupt (EXTI9_5_IRQHandler in ax_balance.c) at a hardware-timed
- * 100 Hz, so it keeps balancing regardless of task scheduling. These tasks are
+ * data-ready interrupt (EXTI9_5_IRQHandler in ax_balance.c) at the IMU's hardware-timed
+ * 200 Hz, so it keeps balancing regardless of task scheduling. These tasks are
  * the slower "supervisor" layer:
  *
  *   Control_Task   - HC-05 commands -> vx/vw targets + obstacle avoidance
