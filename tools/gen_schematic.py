@@ -19,7 +19,7 @@ RAILCOL = {"3V3":"#d4a017","5V":"#c0392b","GND":"#34495e","VM":"#922b21"}
 
 STM32 = {
     "mcu":"STM32F103C8T6  (Blue Pill)",
-    "mcu_note":["Cortex-M3 @ 72 MHz","balance loop @ 100 Hz","in the MPU data-ready ISR"],
+    "mcu_note":["Cortex-M3 @ 72 MHz","control loop @ 200 Hz (measured)","in the IMU interrupt"],
     "hub":"TB6612 / MD220A  —  power hub:  battery 6-7.4 V  ->  5 V / 5 A  +  3.3 V / 500 mA",
     "left":[
         ("MPU-6050",[("SCL","PB10"),("SDA","PB11"),("INT","PA5")],[("VCC","3V3"),("GND","GND")]),
@@ -58,8 +58,7 @@ def render(b, out_png, scale=1.7):
     def Cc(cx,cy,r,fill,st="#555",sw=1): e.append(f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="{r}" fill="{fill}" stroke="{st}" stroke-width="{sw}"/>')
     def T(x,y,s,sz=13,fill="#111",w="normal",a="start"): e.append(f'<text x="{x:.1f}" y="{y:.1f}" font-family="Helvetica,Arial,sans-serif" font-size="{sz}" fill="{fill}" font-weight="{w}" text-anchor="{a}">{s}</text>')
 
-    W,H = 1820, 1180
-    e.append(f'<rect x="0" y="0" width="{W}" height="{H}" fill="#ffffff"/>')
+    W = 1820
     T(W/2,42,b["mcu"]+"  —  Connection Schematic",24,"#111","bold","middle")
     T(W/2,66,b["subtitle"],14,"#666","normal","middle")
 
@@ -79,6 +78,8 @@ def render(b, out_png, scale=1.7):
 
     mcx0,mcx1 = 700,1120
     mcy0 = 120; mcy1 = max(Lend,Rend)+30
+    H = int(mcy1 + 210)   # canvas ends just below the power strip and legend
+    e.insert(0, f'<rect x="0" y="0" width="{W}" height="{H}" fill="#ffffff"/>')
     R(mcx0,mcy0,mcx1-mcx0,mcy1-mcy0,"#dceefb","#0b3d91",3,12)
     T((mcx0+mcx1)/2,mcy0+34,b["mcu"],18,"#0b3d91","bold","middle")
     for i,n in enumerate(b["mcu_note"]): T((mcx0+mcx1)/2,mcy0+58+i*20,n,12.5,"#33557a","normal","middle")

@@ -4,7 +4,7 @@ A two-wheel robot that balances on its own and drives over Bluetooth.
 
 | Balancing and taking a push | Status screen |
 |:---:|:---:|
-| <img src="STM32/images/stm32_balancing.gif" width="240" alt="BalanceBot balancing while a finger pushes it"> | <img src="STM32/images/stm32_oled.jpg" width="360" alt="BalanceBot OLED showing tilt, gains and the loaded-config flag"> |
+| <img src="STM32/images/stm32_balancing.gif" height="320" alt="BalanceBot balancing while a finger pushes it"> | <img src="STM32/images/stm32_oled.jpg" height="320" alt="BalanceBot OLED showing tilt, gains and the loaded-config flag"> |
 
 I built this on a TARKBOT R3T chassis. I designed the balance control: an angle loop, a speed loop and a turn loop that run inside the IMU's interrupt, 200 times a second (measured below). I also moved it onto an STM32F103 "Blue Pill" with hand-wired modules, wrote new motor and Bluetooth drivers for it, and got the cart to stand up and stay up.
 
@@ -12,7 +12,7 @@ I built this on a TARKBOT R3T chassis. I designed the balance control: an angle 
 
 | Bench setup, Scopy showing the live signals | Probe wires on the Blue Pill |
 |:---:|:---:|
-| <img src="STM32/images/timing_bench.gif" width="470" alt="Laptop running Scopy with live logic-analyzer traces from the robot, which is wired to an ADALM2000 and an ST-Link"> | <img src="STM32/images/probe_wiring.jpg" width="330" alt="Blue Pill with jumper wires on A0, A5 and the SWD header"> |
+| <img src="STM32/images/timing_bench.gif" height="280" alt="Laptop running Scopy with live logic-analyzer traces from the robot, which is wired to an ADALM2000 and an ST-Link"> | <img src="STM32/images/probe_wiring.jpg" height="280" alt="Blue Pill with jumper wires on A0, A5 and the SWD header"> |
 
 The config said 100 Hz, but I had never checked what the loop actually does, so I timed the balance interrupt two ways. A timing build reads the Cortex-M3 cycle counter (DWT) at the start and end of the ISR and streams both numbers over the UART. The same build drives PA0 high while the ISR runs, and an ADALM2000 logic analyzer watches PA0 next to the IMU's interrupt line. The two methods agree to within 0.2 µs.
 
@@ -38,19 +38,27 @@ Three things I didn't expect:
 
 ### Push test
 
-<img src="STM32/images/push_response.png" width="640" alt="Eleven pushes overlaid: tilt jumps 7 to 11 degrees and the cart stops swinging within about a second; wheel speed spikes and returns to zero">
+<p align="center"><img src="STM32/images/push_response.png" width="620" alt="Eleven pushes overlaid: tilt jumps 7 to 11 degrees and the cart stops swinging within about a second; wheel speed spikes and returns to zero"></p>
 
 With the cart balancing on the floor I pushed it about 20 times. Eleven of the pushes started from a still cart, so the script can line them up: the tilt went 7 to 11° from where it was resting (median 9.9°), and the cart stopped swinging after a median of 1.0 s, the slowest after 2.3 s. "Stopped swinging" means the tilt stayed inside a 2° band for half a second. The cart often ends at a slightly different lean, because the speed loop is still pulling it back to where it started.
 
 The wheels-off-the-floor runs are from 16 December 2026 and the balancing run from 17 December. Raw captures, the scripts and how to rerun them are in [measurements/2026-12-16](measurements/2026-12-16/README.md) and [measurements/2026-12-17](measurements/2026-12-17/README.md).
 
-## What I did
+## Drivers I wrote
 
-I wrote a motor driver for the TB6612 board. It runs both motors from two 20 kHz PWM channels on one timer.
+XTARK's firmware ran on their own controller board, which has the motor driver built in. I rebuilt the cart around a plain Blue Pill and a separate TB6612 board, so I wrote the hardware drivers myself:
 
-The Bluetooth interface uses single-character commands that any Bluetooth serial app can send. Bytes come in through an interrupt into a small ring buffer. I also rewrote the flash save. The gains go to the last page of internal flash with the valid marker written last, and if the read-back doesn't match, the OLED says the save failed.
+| Part | Peripheral and pins | What the driver does |
+|---|---|---|
+| Motors (TB6612 on the MD220A board) | TIM1 CH1 / CH4 on PA8 / PA11, direction PB12 to PB15, standby PA4 | 20 kHz PWM (72 MHz / 3600) with 3,600 steps each way. The sign of the command sets the direction pins. The compare registers are preloaded, so a new duty takes effect at the next PWM period. |
+| Wheel encoders | TIM2 on PA15 / PB3, TIM3 on PB4 / PB5 | Hardware quadrature counting on both edges with an input filter, read and cleared in every control interrupt. The encoders run at 5 V and the default timer pins aren't 5 V tolerant, so I remapped both timers onto JTAG pins (keeping SWD) that are. 2,496 counts per wheel turn, so one count per 5 ms step is 16.6 mm/s. |
+| Motor output | inside the balance ISR | Angle + speed ∓ turn per wheel in 32-bit, a dead-zone offset (about 120 counts, tuned live) on every non-zero command, then a clamp to ±3,600. |
+| Bluetooth (HC-05) | USART2 on PA2 / PA3, 9600 baud | The RX interrupt puts bytes into a 16-byte ring buffer, and a 20 ms task reads single-character commands: drive, switch loops on and off, pick a gain and step it, save. |
+| Ultrasonic (HC-SR04) | trigger PB0, echo PA12 | Times the echo with the DWT cycle counter about 20 times a second. Forward driving is blocked under 20 cm. |
+| Settings in flash | last 1 KB page, 0x0800FC00 | Gains, dead zone and speed-loop sign, with the valid marker written last and a read-back after every save. The OLED shows `S` or `X`. |
+| Telemetry | USART1 on PA9, 230400 baud | Six channels about every 20 ms (tilt, tilt rate, both wheel speeds, speed and turn loop outputs), plus the `TP` timing lines in the timing build. |
 
-I also added a six-channel telemetry stream on the UART, every 20 ms. That's how I found the sign error below.
+<img src="STM32/images/schematic_stm32.png" width="860" alt="Connection schematic: Blue Pill pins wired to the MPU-6050, HC-05, HC-SR04, TB6612, encoders and OLED, with power from the MD220A board">
 
 ## Problems I ran into
 
@@ -64,7 +72,7 @@ Cold starts from the battery sometimes failed. The IMU was initialized before it
 
 | Balancing | Status screen |
 |:---:|:---:|
-| <img src="CC3200/images/cc3200_balancing.gif" width="220" alt="CC3200 cart balancing"> | <img src="CC3200/images/cc3200_oled.gif" width="220" alt="CC3200 OLED status"> |
+| <img src="CC3200/images/cc3200_balancing.gif" height="300" alt="CC3200 cart balancing"> | <img src="CC3200/images/cc3200_oled.gif" height="300" alt="CC3200 OLED status"> |
 
 The second build runs on a TI CC3200 and started as my final project for an embedded systems course in Spring 2026. It's bare-metal C: an adapted Kalman filter for tilt, an angle PD loop, a power-on self-test and I2C bus recovery. When the cart falls past 35 degrees it stops the motors and posts one alert to an AWS IoT Thing Shadow over TLS. That firmware now has its own repository with unit tests and CI: [cc3200-balancing-cart](https://github.com/ChenSiyun1234/cc3200-balancing-cart).
 
@@ -74,7 +82,7 @@ I also wrote three small apps around the robot. There's an Android remote in Kot
 
 | Android remote driving the cart | Dashboard on a phone |
 |:---:|:---:|
-| <img src="android-app/docs/control_demo.gif" width="220" alt="Android app driving the robot over Bluetooth"> | <img src="companion-app/docs/screenshots/Website_onphone/01-dashboard.png" width="200" alt="Web telemetry dashboard with simulator data"> |
+| <img src="android-app/docs/control_demo.gif" height="380" alt="Android app driving the robot over Bluetooth"> | <img src="companion-app/docs/screenshots/Website_onphone/01-dashboard.png" height="380" alt="Web telemetry dashboard with simulator data"> |
 
 ## Build it
 
