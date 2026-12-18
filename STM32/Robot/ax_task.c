@@ -18,6 +18,7 @@
 #include "ax_control.h"
 #include "ax_avoid.h"
 #include "ax_timing.h"
+#include "ax_sysid.h"
 
 
 /* Remote control + obstacle avoidance. Runs every 20 ms (AV_TICK in ax_avoid). */
@@ -51,6 +52,7 @@ void Control_Task(void* parameter)
 		       (int)ax_velocity_out,
 		       (int)ax_turn_out);
 		AX_TIMING_Drain()
+		AX_SYSID_Drain()
 
 		vTaskDelay(20);
 	}

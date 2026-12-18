@@ -1,7 +1,8 @@
-"""Record loop timing and six-channel telemetry from a serial port.
+"""Record loop timing, six-channel telemetry and system-identification samples from a serial port.
 
 Usage: python tools/timing_capture.py COM5 --baud 230400 --seconds 300 --out timing_run1.csv
 The plot CSV is written alongside the timing CSV. t_host is seconds since capture start.
+A system-identification build also prints SL lines (one per 5 ms control step); they go to <out>_sysid.csv.
 """
 
 import argparse
@@ -16,6 +17,7 @@ from time import perf_counter
 
 PLOT_COLUMNS = ("t_host", "ch1", "ch2", "ch3", "ch4", "ch5", "ch6")
 TIMING_COLUMNS = ("t_host", "period_cycles", "duration_cycles")
+SYSID_COLUMNS = ("t_host", "seq", "tilt", "gyro", "enc_a", "enc_b", "pwm_l", "pwm_r", "flags")
 MAX_LINE_BYTES = 256
 UINT32_MAX = 2**32 - 1
 
@@ -74,7 +76,9 @@ def plot_values(line):
 
 def capture(port, seconds, out):
     plot_out = out.with_name(f"{out.stem}_plot.csv")
-    timing_rows = plot_rows = dropped = failures = 0
+    sysid_out = out.with_name(f"{out.stem}_sysid.csv")
+    timing_rows = plot_rows = dropped = failures = sysid_rows = sysid_dropped = 0
+    sysid_file = sysid = None
     with out.open("w", newline="", encoding="utf-8") as timing_file, \
             plot_out.open("w", newline="", encoding="utf-8") as plot_file:
         timing = csv.writer(timing_file)
@@ -99,6 +103,21 @@ def capture(port, seconds, out):
                     if values is not None:
                         dropped = values[0]
                         continue
+                elif line.startswith(b"SL "):
+                    values = integers(line[3:], 8)
+                    if values is not None:
+                        if sysid is None:  # only system-identification builds print these
+                            sysid_file = sysid_out.open("w", newline="", encoding="utf-8")
+                            sysid = csv.writer(sysid_file)
+                            sysid.writerow(SYSID_COLUMNS)
+                        sysid.writerow((t_host, *values))
+                        sysid_rows += 1
+                        continue
+                elif line.startswith(b"SD "):
+                    values = integers(line[3:], 1, unsigned=True)
+                    if values is not None:
+                        sysid_dropped = values[0]
+                        continue
                 else:
                     values = plot_values(line)
                     if values is not None:
@@ -110,7 +129,10 @@ def capture(port, seconds, out):
             print("Capture stopped.", file=sys.stderr)
         except OSError as exc:  # pyserial's SerialException is an OSError, e.g. the USB adapter was unplugged
             print(f"Serial port lost ({exc}). Keeping the rows recorded so far.", file=sys.stderr)
-    return timing_rows, plot_rows, dropped, failures
+        finally:
+            if sysid_file is not None:
+                sysid_file.close()
+    return timing_rows, plot_rows, dropped, failures, sysid_rows, sysid_dropped
 
 
 def main():
@@ -121,9 +143,11 @@ def main():
     parser.add_argument("--out", type=Path, required=True, help="timing CSV path")
     args = parser.parse_args()
     with open_serial(args.port, args.baud) as port:
-        timing_rows, plot_rows, dropped, failures = capture(port, args.seconds, args.out)
+        timing_rows, plot_rows, dropped, failures, sysid_rows, sysid_dropped = capture(port, args.seconds, args.out)
     print(f"Timing rows: {timing_rows}, telemetry rows: {plot_rows}, "
           f"dropped (last TD): {dropped}, parse failures: {failures}")
+    if sysid_rows:
+        print(f"System-identification rows: {sysid_rows}, dropped (last SD): {sysid_dropped}")
 
 
 if __name__ == "__main__":

@@ -26,7 +26,7 @@ def check_capture(directory):
         def __init__(self):
             self.chunks = iter([b"TP 720", b"", b"000 108000\r\n-1 2 3 4 5 6\r\nTD 4\n",
                                 b"TP bad 1\nTP 4294967296 1\n" + b"x" * 300,
-                                b"\nTP 721000 108001\nTP 725"])
+                                b"\nTP 721000 108001\nSL 7 -12 30 3 -3 -450 -450 3\nSL 8 bad\nSD 2\nTP 725"])
 
         def read(self, size):
             chunk = next(self.chunks, None)
@@ -36,12 +36,15 @@ def check_capture(directory):
             return chunk
 
     out = directory / "capture.csv"
-    assert capture(FakePort(), 5, out) == (2, 1, 4, 3)
+    assert capture(FakePort(), 5, out) == (2, 1, 4, 4, 1, 2)
     with out.open(newline="", encoding="utf-8") as source:
         assert [int(row["period_cycles"]) for row in csv.DictReader(source)] == [720000, 721000]
     with (directory / "capture_plot.csv").open(newline="", encoding="utf-8") as source:
         assert [int(row["ch1"]) for row in csv.DictReader(source)] == [-1]
-    print("capture: 2 timing rows, 1 telemetry row, 4 drops, 3 parse failures")
+    with (directory / "capture_sysid.csv").open(newline="", encoding="utf-8") as source:
+        rows = list(csv.DictReader(source))
+        assert [(int(r["seq"]), int(r["tilt"]), int(r["pwm_l"]), int(r["flags"])) for r in rows] == [(7, -12, -450, 3)]
+    print("capture: 2 timing rows, 1 telemetry row, 4 drops, 4 parse failures, 1 system-identification row")
 
 
 def check_report(directory):

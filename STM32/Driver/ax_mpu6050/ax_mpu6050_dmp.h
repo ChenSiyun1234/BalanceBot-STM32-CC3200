@@ -11,7 +11,7 @@
 
 
 void AX_MPU6050_DMP_Init(void);
-void AX_MPU6050_DMP_GetData(int16_t *gyro, int16_t *acc, int16_t *angle);
+uint8_t AX_MPU6050_DMP_GetData(int16_t *gyro, int16_t *acc, int16_t *angle);   /* 1 = a new sample arrived */
 //void AX_MPU6050_DMP_GetData(int16_t *data);  
 
 #endif

@@ -138,7 +138,7 @@ void AX_MPU6050_DMP_Init(void)
 
 volatile uint32_t g_dmp_data_cnt = 0;   /* DEBUG: counts fresh DMP quaternion samples */
 
-void AX_MPU6050_DMP_GetData(int16_t *gyro, int16_t *acc, int16_t *angle)
+uint8_t AX_MPU6050_DMP_GetData(int16_t *gyro, int16_t *acc, int16_t *angle)
 {
 	unsigned long sensor_timestamp;
 	unsigned char more;
@@ -160,7 +160,9 @@ void AX_MPU6050_DMP_GetData(int16_t *gyro, int16_t *acc, int16_t *angle)
 		 angle[0] = ax_roll*100;		
 		 angle[1] = ax_pitch*100;	
 		 angle[2] = ax_yaw*100;	
+		 return 1;
 	}
+	return 0;
 }
 
 

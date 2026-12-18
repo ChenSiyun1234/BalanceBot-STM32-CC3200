@@ -32,6 +32,8 @@
 #include "ax_robot.h"
 #define AX_TIMING_IMPLEMENTATION
 #include "ax_timing.h"
+#define AX_SYSID_IMPLEMENTATION
+#include "ax_sysid.h"
 
 volatile uint32_t g_balance_isr_cnt = 0;   /* DEBUG: increments each data-ready balance ISR */
 
@@ -55,11 +57,7 @@ void Balance_AutoMidpoint(void);
    quaternion on every other interrupt, so half the runs reuse the previous angle */
 void EXTI9_5_IRQHandler(void)
 {
-    static float balance_angle, balance_gyro, turn_gyro;
-    static float wheel_vel;
-    int32_t wheel_pwm_l, wheel_pwm_r;   /* int32 so the mix + dead-zone offset can never overflow
-                                           int16 and sign-flip into a full-reverse spike (the value is
-                                           clamped to +/-3600 below before it reaches the motor). */
+    uint8_t fresh;
     AX_TIMING_ISR_LOCALS()
 
     if (EXTI_GetITStatus(EXTI_Line5) != RESET)
@@ -69,82 +67,107 @@ void EXTI9_5_IRQHandler(void)
         g_balance_isr_cnt++;   /* DEBUG: count data-ready events to measure the loop rate */
 
         /* read the IMU via the DMP */
-        AX_MPU6050_DMP_GetData(ax_gyro_data, ax_acc_data, ax_angle_data);
-        ax_balance_angle = ax_angle_data[1];   /* PITCH (rotation about Y), 0.01 deg */
-        ax_balance_gyro  = ax_gyro_data[1];    /* Y-axis rate, raw +/-2000 dps */
-        ax_turn_gyro     = ax_gyro_data[2];    /* Z-axis (yaw) rate, raw +/-2000 dps */
-
-        balance_angle = 0.01f  * ax_balance_angle;   /* deg */
-        balance_gyro  = 0.061f * ax_balance_gyro;    /* deg/s (2000/32768) */
-        turn_gyro     = 0.061f * ax_turn_gyro;       /* deg/s */
-
-        /* wheel speeds from the encoders (m/s).
-           SIGN — set EMPIRICALLY by the brake test, NOT from theory (the theory assumed a
-           motor direction that turned out reversed on this cart). The only rule that
-           matters: in velocity-ONLY mode (BT 'V' on, 'T' off, vKi=0) push a wheel by hand
-           -> the motor must FIGHT you (brake) and ch5 (velocity_out) must OPPOSE the push.
-           If instead the wheel runs AWAY in the direction you push (positive feedback),
-           flip BOTH lines below together (they stay mirror-opposite, left vs right).
-           These signs were confirmed by that test to BRAKE on this cart. */
-        ax_wheel_vel_l = (float) ((int16_t)AX_ENCODER_A_GetCounter() * WHEEL_SCALE);
-        AX_ENCODER_A_SetCounter(0);
-        ax_wheel_vel_r = (float)-((int16_t)AX_ENCODER_B_GetCounter() * WHEEL_SCALE);
-        AX_ENCODER_B_SetCounter(0);
-        wheel_vel = (ax_wheel_vel_l + ax_wheel_vel_r) / 2;
-
-        /* the three cascaded PID loops */
-        ax_balance_out  = Balance_AngleCtl(ax_middle_angle, balance_angle, balance_gyro);
-        ax_velocity_out = ax_vel_sign * Balance_VelocityCtl(ax_robot_vx, wheel_vel);  /* 'Y' flips sign live */
-        ax_turn_out     = Balance_TurnCtl(ax_robot_vw, turn_gyro);
-
-        /* bring the outer loops up INDEPENDENTLY (BT 'V' velocity, 'T' turn) */
-        if (!ax_velocity_enable) ax_velocity_out = 0;
-        if (!ax_turn_enable)     ax_turn_out     = 0;
-
-        /* BRING-UP SAFETY: cap each outer loop so neither can overpower the angle loop
-           or peg the motor rail if its sign/windup is still wrong */
-        if (ax_velocity_out >  VEL_OUT_LIMIT)  ax_velocity_out =  VEL_OUT_LIMIT;
-        if (ax_velocity_out < -VEL_OUT_LIMIT)  ax_velocity_out = -VEL_OUT_LIMIT;
-        if (ax_turn_out     >  TURN_OUT_LIMIT) ax_turn_out     =  TURN_OUT_LIMIT;
-        if (ax_turn_out     < -TURN_OUT_LIMIT) ax_turn_out     = -TURN_OUT_LIMIT;
-
-        /* mix into left/right PWM */
-        wheel_pwm_l = ax_balance_out + ax_velocity_out - ax_turn_out;
-        wheel_pwm_r = ax_balance_out + ax_velocity_out + ax_turn_out;
-
-        /* MOTOR DEAD-ZONE COMPENSATION: below ~a few hundred counts the motor makes no torque
-           (static friction), so tiny balance corrections don't move the wheel and the cart
-           settles into a slow limit-cycle wobble Kp/Kd cannot remove. Shove every NON-zero
-           command past the dead-band so the wheel responds from the first count; leave 0
-           untouched so it can rest. ax_deadzone is live-tunable (BT '5') - raise until the
-           slow rock just stops (too high -> buzzy chatter at rest). */
-        if      (wheel_pwm_l > 0) wheel_pwm_l += ax_deadzone;
-        else if (wheel_pwm_l < 0) wheel_pwm_l -= ax_deadzone;
-        if      (wheel_pwm_r > 0) wheel_pwm_r += ax_deadzone;
-        else if (wheel_pwm_r < 0) wheel_pwm_r -= ax_deadzone;
-        if (wheel_pwm_l >  3600) wheel_pwm_l =  3600;   /* re-clamp to the rail AFTER the offset */
-        if (wheel_pwm_l < -3600) wheel_pwm_l = -3600;
-        if (wheel_pwm_r >  3600) wheel_pwm_r =  3600;
-        if (wheel_pwm_r < -3600) wheel_pwm_r = -3600;
-
-        if (ax_robot_move_enable == 1)
-        {
-            AX_MOTOR_A_SetSpeed((int16_t)wheel_pwm_l);    /* motor directions follow this cart's wiring: */
-            AX_MOTOR_B_SetSpeed((int16_t)wheel_pwm_r);    /* wheels now co-rotate AND a forward lean drives them forward (catch) */
-        }
-        else
-        {
-            AX_MOTOR_A_SetSpeed(0);
-            AX_MOTOR_B_SetSpeed(0);
-        }
-
-        Balance_AutoMidpoint();   /* gated auto-midpoint (BT 'C') - safe: tracks the center of a
-                                     small steady oscillation only, freezes during any disturbance */
-
-        Balance_PutDown();      /* auto-restart when set near the midpoint and nudged */
-        Balance_FallProtect();  /* kill motors if tilt > 45 deg from the midpoint */
+        fresh = AX_MPU6050_DMP_GetData(ax_gyro_data, ax_acc_data, ax_angle_data);
+        Balance_ControlStep(fresh);
         AX_TIMING_ISR_END()
     }
+}
+
+/* One control step: the three loops, the motor mix and the safety checks. Call it once per IMU
+   interrupt, after ax_gyro_data / ax_angle_data hold the latest sample (fresh = 1 when the DMP
+   delivered a new one for this step). It reads the encoders and drives the motors. The PC-side
+   simulation calls this same function. */
+void Balance_ControlStep(uint8_t fresh)
+{
+    static float balance_angle, balance_gyro, turn_gyro;
+    static float wheel_vel;
+    int32_t wheel_pwm_l, wheel_pwm_r;   /* int32 so the mix + dead-zone offset can never overflow
+                                           int16 and sign-flip into a full-reverse spike (the value is
+                                           clamped to +/-3600 below before it reaches the motor). */
+    int16_t enc_a, enc_b;
+    uint8_t motors_on;
+
+    (void)fresh;
+
+    ax_balance_angle = ax_angle_data[1];   /* PITCH (rotation about Y), 0.01 deg */
+    ax_balance_gyro  = ax_gyro_data[1];    /* Y-axis rate, raw +/-2000 dps */
+    ax_turn_gyro     = ax_gyro_data[2];    /* Z-axis (yaw) rate, raw +/-2000 dps */
+
+    balance_angle = 0.01f  * ax_balance_angle;   /* deg */
+    balance_gyro  = 0.061f * ax_balance_gyro;    /* deg/s (2000/32768) */
+    turn_gyro     = 0.061f * ax_turn_gyro;       /* deg/s */
+
+    /* wheel speeds from the encoders (m/s).
+       SIGN — set EMPIRICALLY by the brake test, NOT from theory (the theory assumed a
+       motor direction that turned out reversed on this cart). The only rule that
+       matters: in velocity-ONLY mode (BT 'V' on, 'T' off, vKi=0) push a wheel by hand
+       -> the motor must FIGHT you (brake) and ch5 (velocity_out) must OPPOSE the push.
+       If instead the wheel runs AWAY in the direction you push (positive feedback),
+       flip BOTH lines below together (they stay mirror-opposite, left vs right).
+       These signs were confirmed by that test to BRAKE on this cart. */
+    enc_a = (int16_t)AX_ENCODER_A_GetCounter();
+    AX_ENCODER_A_SetCounter(0);
+    enc_b = (int16_t)AX_ENCODER_B_GetCounter();
+    AX_ENCODER_B_SetCounter(0);
+    ax_wheel_vel_l = (float) (enc_a * WHEEL_SCALE);
+    ax_wheel_vel_r = (float)-(enc_b * WHEEL_SCALE);
+    wheel_vel = (ax_wheel_vel_l + ax_wheel_vel_r) / 2;
+
+    /* the three cascaded PID loops */
+    ax_balance_out  = Balance_AngleCtl(ax_middle_angle, balance_angle, balance_gyro);
+    ax_velocity_out = ax_vel_sign * Balance_VelocityCtl(ax_robot_vx, wheel_vel);  /* 'Y' flips sign live */
+    ax_turn_out     = Balance_TurnCtl(ax_robot_vw, turn_gyro);
+
+    /* bring the outer loops up INDEPENDENTLY (BT 'V' velocity, 'T' turn) */
+    if (!ax_velocity_enable) ax_velocity_out = 0;
+    if (!ax_turn_enable)     ax_turn_out     = 0;
+
+    /* BRING-UP SAFETY: cap each outer loop so neither can overpower the angle loop
+       or peg the motor rail if its sign/windup is still wrong */
+    if (ax_velocity_out >  VEL_OUT_LIMIT)  ax_velocity_out =  VEL_OUT_LIMIT;
+    if (ax_velocity_out < -VEL_OUT_LIMIT)  ax_velocity_out = -VEL_OUT_LIMIT;
+    if (ax_turn_out     >  TURN_OUT_LIMIT) ax_turn_out     =  TURN_OUT_LIMIT;
+    if (ax_turn_out     < -TURN_OUT_LIMIT) ax_turn_out     = -TURN_OUT_LIMIT;
+
+    /* mix into left/right PWM */
+    wheel_pwm_l = ax_balance_out + ax_velocity_out - ax_turn_out;
+    wheel_pwm_r = ax_balance_out + ax_velocity_out + ax_turn_out;
+
+    /* MOTOR DEAD-ZONE COMPENSATION: below ~a few hundred counts the motor makes no torque
+       (static friction), so tiny balance corrections don't move the wheel and the cart
+       settles into a slow limit-cycle wobble Kp/Kd cannot remove. Shove every NON-zero
+       command past the dead-band so the wheel responds from the first count; leave 0
+       untouched so it can rest. ax_deadzone is live-tunable (BT '5') - raise until the
+       slow rock just stops (too high -> buzzy chatter at rest). */
+    if      (wheel_pwm_l > 0) wheel_pwm_l += ax_deadzone;
+    else if (wheel_pwm_l < 0) wheel_pwm_l -= ax_deadzone;
+    if      (wheel_pwm_r > 0) wheel_pwm_r += ax_deadzone;
+    else if (wheel_pwm_r < 0) wheel_pwm_r -= ax_deadzone;
+
+    motors_on = (ax_robot_move_enable == 1);
+    /* system-identification builds add or substitute a known test signal here */
+    AX_SYSID_SIGNAL(ax_angle_data[0], (int16_t)(ax_balance_angle - ax_middle_angle),
+                    wheel_pwm_l, wheel_pwm_r, motors_on)
+
+    if (wheel_pwm_l >  3600) wheel_pwm_l =  3600;   /* re-clamp to the rail AFTER the offset */
+    if (wheel_pwm_l < -3600) wheel_pwm_l = -3600;
+    if (wheel_pwm_r >  3600) wheel_pwm_r =  3600;
+    if (wheel_pwm_r < -3600) wheel_pwm_r = -3600;
+    if (!motors_on)
+    {
+        wheel_pwm_l = 0;
+        wheel_pwm_r = 0;
+    }
+
+    AX_MOTOR_A_SetSpeed((int16_t)wheel_pwm_l);    /* motor directions follow this cart's wiring: wheels */
+    AX_MOTOR_B_SetSpeed((int16_t)wheel_pwm_r);    /* co-rotate AND a forward lean drives them forward (catch) */
+    AX_SYSID_RECORD(fresh, ax_balance_angle, ax_balance_gyro, enc_a, enc_b, wheel_pwm_l, wheel_pwm_r, motors_on)
+
+    Balance_AutoMidpoint();   /* gated auto-midpoint (BT 'C') - safe: tracks the center of a
+                                 small steady oscillation only, freezes during any disturbance */
+
+    Balance_PutDown();      /* auto-restart when set near the midpoint and nudged */
+    Balance_FallProtect();  /* kill motors if tilt > 45 deg from the midpoint */
 }
 
 /* Angle loop - PD on tilt + gyro */

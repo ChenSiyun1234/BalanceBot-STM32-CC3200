@@ -8,6 +8,9 @@
 /* Includes ------------------------------------------------------------------*/	 
 #include "stm32f10x.h"
 
+/* One control step; see ax_balance.c. The IMU interrupt calls it, and so does the PC-side simulation. */
+void Balance_ControlStep(uint8_t fresh);
+
 
 
 #endif
