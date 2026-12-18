@@ -80,6 +80,15 @@ Full tuning procedure: **[TUNING.en.md](TUNING.en.md)** (English) · **[TUNING.m
 
 The images are about 36 KB, so the 32 KB MDK Lite edition cannot link them. I use the free MDK Community license, which has no size limit.
 
+### Build with GCC
+
+I use arm-none-eabi-gcc, CMake and Ninja on PATH. From the repo root:
+
+- `cmake -S STM32 -B build -G Ninja "-DCMAKE_TOOLCHAIN_FILE=cmake/arm-none-eabi.cmake"`
+- `cmake --build build`
+
+That builds the same three targets as the Keil project (`balancebot`, `balancebot_timing`, `balancebot_sysid`) as ELF, BIN and HEX in `build/`. I run this build in CI on every push; so far I have only flashed the Keil images, so the GCC ones are compile- and link-checked, not run on the cart.
+
 ### Measuring loop timing
 
 The `XTARK_ROBOT_TIMING` target sets `AX_TIMING_PROBE=1` (see `Robot/ax_timing.h`). The balance ISR then drives **PA0** high while it runs and reads the DWT cycle counter at its start and end. `Control_Task` prints the two numbers on USART1 at 230400 baud as `TP <period_cycles> <duration_cycles>`; divide by 72 for µs. `TD <n>` counts samples dropped when the buffer was full. The regular target builds none of this.
