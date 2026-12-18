@@ -26,7 +26,8 @@ def check_capture(directory):
         def __init__(self):
             self.chunks = iter([b"TP 720", b"", b"000 108000\r\n-1 2 3 4 5 6\r\nTD 4\n",
                                 b"TP bad 1\nTP 4294967296 1\n" + b"x" * 300,
-                                b"\nTP 721000 108001\nSL 7 -12 30 3 -3 -450 -450 3\nSL 8 bad\nSD 2\nTP 725"])
+                                b"\nTE 1 1 0\nTP 721000 108001 151200\nTE 3 2 1\nTE -1 0 0\n"
+                                b"SL 7 -12 30 3 -3 -450 -450 3\nSL 8 bad\nSD 2\nTP 725"])
 
         def read(self, size):
             chunk = next(self.chunks, None)
@@ -36,15 +37,18 @@ def check_capture(directory):
             return chunk
 
     out = directory / "capture.csv"
-    assert capture(FakePort(), 5, out) == (2, 1, 4, 4, 1, 2)
+    assert capture(FakePort(), 5, out) == (2, 1, 4, 5, 1, 2, (3, 2, 1))
     with out.open(newline="", encoding="utf-8") as source:
-        assert [int(row["period_cycles"]) for row in csv.DictReader(source)] == [720000, 721000]
+        rows = list(csv.DictReader(source))
+        assert [int(row["period_cycles"]) for row in rows] == [720000, 721000]
+        assert [int(row["duration_cycles"]) for row in rows] == [108000, 108001]
+        assert [int(row["latency_cycles"]) for row in rows] == [108000, 151200]
     with (directory / "capture_plot.csv").open(newline="", encoding="utf-8") as source:
         assert [int(row["ch1"]) for row in csv.DictReader(source)] == [-1]
     with (directory / "capture_sysid.csv").open(newline="", encoding="utf-8") as source:
         rows = list(csv.DictReader(source))
         assert [(int(r["seq"]), int(r["tilt"]), int(r["pwm_l"]), int(r["flags"])) for r in rows] == [(7, -12, -450, 3)]
-    print("capture: 2 timing rows, 1 telemetry row, 4 drops, 4 parse failures, 1 system-identification row")
+    print("capture: 2 timing rows, 1 telemetry row, 4 drops, 5 parse failures, 1 system-identification row")
 
 
 def check_report(directory):
@@ -56,11 +60,16 @@ def check_report(directory):
     csv_path = prefix.with_suffix(".csv")
     with csv_path.open("w", newline="", encoding="utf-8") as result:
         writer = csv.writer(result)
-        writer.writerow(TIMING_COLUMNS)
-        writer.writerows(zip(np.cumsum(period) / 72_000_000, period, duration))
+        writer.writerow(("period_cycles", "duration_cycles"))
+        writer.writerows(zip(period, duration))
 
     summary = report(csv_path, prefix, target_us=10_000)
+    assert "latency_us" not in summary
     assert summary["reference"] == "target"
+    with csv_path.open("w", newline="", encoding="utf-8") as result:
+        writer = csv.writer(result)
+        writer.writerow(TIMING_COLUMNS)
+        writer.writerows(zip(np.cumsum(period) / 72_000_000, period, duration, duration + 36_000))
     assert report(csv_path, prefix)["reference"] == "median"
     summary = report(csv_path, prefix, target_us=10_000)
     assert summary["samples"] == 1000
@@ -68,6 +77,7 @@ def check_report(directory):
     assert 9_999 < summary["period_us"]["mean"] < 10_006
     assert 10_010 < summary["period_us"]["p99"] < 10_100
     assert 1_499 < summary["duration_us"]["mean"] < 1_501
+    assert 1_999 < summary["latency_us"]["mean"] < 2_001
     assert len(summary["worst_periods"]) == 5
     assert summary["worst_periods"][0] == {"index": 123, "period_us": 14_000, "deviation_us": 4_000}
     assert json.loads((directory / "timing_summary.json").read_text(encoding="utf-8")) == summary
@@ -107,7 +117,7 @@ def check_push(directory):
 
 
 if __name__ == "__main__":
-    with TemporaryDirectory(dir=Path(__file__).resolve().parent) as temp:
+    with TemporaryDirectory() as temp:
         directory = Path(temp)
         check_capture(directory)
         check_report(directory)

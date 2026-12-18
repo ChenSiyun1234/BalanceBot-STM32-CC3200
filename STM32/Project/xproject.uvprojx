@@ -480,6 +480,11 @@
               <FilePath>..\Driver\ax_mpu6050\ax_mpu6050.c</FilePath>
             </File>
             <File>
+              <FileName>ax_imu_bus.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\Driver\ax_mpu6050\ax_imu_bus.c</FilePath>
+            </File>
+            <File>
               <FileName>ax_mpu6050_dmp.c</FileName>
               <FileType>1</FileType>
               <FilePath>..\Driver\ax_mpu6050\ax_mpu6050_dmp.c</FilePath>
@@ -1160,6 +1165,11 @@
               <FilePath>..\Driver\ax_mpu6050\ax_mpu6050.c</FilePath>
             </File>
             <File>
+              <FileName>ax_imu_bus.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\Driver\ax_mpu6050\ax_imu_bus.c</FilePath>
+            </File>
+            <File>
               <FileName>ax_mpu6050_dmp.c</FileName>
               <FileType>1</FileType>
               <FilePath>..\Driver\ax_mpu6050\ax_mpu6050_dmp.c</FilePath>
@@ -1838,6 +1848,11 @@
               <FileName>ax_mpu6050.c</FileName>
               <FileType>1</FileType>
               <FilePath>..\Driver\ax_mpu6050\ax_mpu6050.c</FilePath>
+            </File>
+            <File>
+              <FileName>ax_imu_bus.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\Driver\ax_mpu6050\ax_imu_bus.c</FilePath>
             </File>
             <File>
               <FileName>ax_mpu6050_dmp.c</FileName>

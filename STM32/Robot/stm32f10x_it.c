@@ -27,6 +27,10 @@
 
 #include "FreeRTOS.h"
 #include "task.h"
+#include "ax_imu_bus.h"
+#if AX_IMU_BUS != AX_IMU_BUS_SOFT
+#include "ax_balance.h"
+#endif
 
 extern void xPortSysTickHandler(void);   /* defined in FreeRTOS port.c */
 
@@ -140,6 +144,13 @@ void DebugMon_Handler(void)
   */
 void SysTick_Handler(void)
 {
+#if AX_IMU_BUS != AX_IMU_BUS_SOFT
+    /* Keep the 1 ms check atomic with the two IMU interrupts. */
+    uint32_t mask = __get_PRIMASK();
+    __disable_irq();
+    Balance_IMUTick();
+    __set_PRIMASK(mask);
+#endif
     if (xTaskGetSchedulerState() != taskSCHEDULER_NOT_STARTED)
     {
        xPortSysTickHandler();

@@ -4,6 +4,9 @@
 #include "ax_mpu6050.h" 
 #include "ax_sys.h"
 #include "ax_delay.h"
+#include "ax_imu_bus.h"
+
+#if AX_IMU_BUS == AX_IMU_BUS_SOFT
 
 /* C8T6: software I2C on PB10 (SCL) / PB11 (SDA). PB11 = port-B CRH bits [15:12] */
 #define SDA_IN()  {GPIOB->CRH&=0XFFFF0FFF;GPIOB->CRH|=(u32)8<<12;}
@@ -12,6 +15,7 @@
 #define IIC_SCL    PBout(10) //SCL = PB10
 #define IIC_SDA    PBout(11) //SDA = PB11
 #define READ_SDA   PBin(11)
+#endif
 
 static void MPU6050_WriteRegister(uint8_t reg_address, uint8_t data);
 static void MPU6050_ReadRegister(uint8_t reg_address, uint8_t *pdata, uint16_t len);
@@ -27,6 +31,7 @@ void AX_MPU6050_Init(void)
 
 	RCC_APB2PeriphClockCmd(RCC_APB2Periph_GPIOB, ENABLE );
 
+#if AX_IMU_BUS == AX_IMU_BUS_SOFT
 	GPIO_InitStructure.GPIO_Pin = GPIO_Pin_10 | GPIO_Pin_11;
 	GPIO_InitStructure.GPIO_Mode = GPIO_Mode_Out_PP ;
 	GPIO_InitStructure.GPIO_Speed = GPIO_Speed_50MHz;
@@ -34,7 +39,10 @@ void AX_MPU6050_Init(void)
 	
     IIC_SCL=1;
     IIC_SDA=1;
-	
+#else
+	AX_IMU_BusInit();
+#endif
+
     MPU6050_WriteRegister(MPU6050_PWR_MGMT1_REG,0x00);
 
 	MPU6050_WriteRegister(MPU6050_GYRO_CFG_REG,0x18);
@@ -139,6 +147,7 @@ void AX_MPU6050_GetGyroData(int16_t *pbuf)
 
 
 
+#if AX_IMU_BUS == AX_IMU_BUS_SOFT
 static  int IIC_Start(void)
 {
 	SDA_OUT();
@@ -299,7 +308,7 @@ uint8_t MPU6050_I2C_Read(uint8_t dev_addr, uint8_t reg_addr, uint8_t len, uint8_
     IIC_Stop();
     return 0;
 }
-
+#endif
 
 
 

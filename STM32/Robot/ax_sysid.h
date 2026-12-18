@@ -94,7 +94,7 @@ static int16_t AX_SYSID_MotorTestPwm(uint32_t n, uint8_t *done)
 
 /* Adjust (balancing) or replace (motor test) this step's motor commands.
    roll and tilt_dev in 0.01 deg; *motors_on is the balance loop's enable and may be forced on. */
-static void AX_SYSID_Signal(int16_t roll, int16_t tilt_dev, int32_t *pwm_l, int32_t *pwm_r, uint8_t *motors_on)
+static void AX_SYSID_Signal(int16_t roll, int16_t tilt_dev, int32_t *pwm_l, int32_t *pwm_r, uint8_t *motors_on, uint8_t imu_stale)
 {
     static uint8_t mode;                 /* 0 waiting, 1 motor test, 2 balance test, 3 finished */
     static uint32_t side_steps, balance_steps, n;
@@ -103,6 +103,11 @@ static void AX_SYSID_Signal(int16_t roll, int16_t tilt_dev, int32_t *pwm_l, int3
     int16_t pwm;
 
     ax_sysid_signal_flags = 0;
+    if (imu_stale)
+    {
+        mode = 3;   /* Never force the motors on after losing the IMU. */
+        return;
+    }
     switch (mode)
     {
     case 0:
@@ -161,7 +166,7 @@ static void AX_SYSID_Signal(int16_t roll, int16_t tilt_dev, int32_t *pwm_l, int3
     }
 }
 #define AX_SYSID_SIGNAL(roll, tilt_dev, pwm_l, pwm_r, motors_on) \
-    AX_SYSID_Signal((roll), (tilt_dev), &(pwm_l), &(pwm_r), &(motors_on));
+    AX_SYSID_Signal((roll), (tilt_dev), &(pwm_l), &(pwm_r), &(motors_on), AX_IMU_STALE);
 #else
 #define AX_SYSID_SIGNAL(roll, tilt_dev, pwm_l, pwm_r, motors_on)
 #endif

@@ -5,21 +5,24 @@ on: [push, pull_request]
 jobs:
   firmware:
     runs-on: ubuntu-24.04
+    strategy:
+      matrix:
+        imu_bus: [0, 1, 2]   # 0 bit-banged I2C, 1 I2C2 blocking, 2 I2C2 with DMA
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
       - run: |
           sudo apt-get update
           sudo apt-get install -y gcc-arm-none-eabi libnewlib-arm-none-eabi cmake ninja-build
-      - run: cmake -S STM32 -B build -G Ninja -DCMAKE_TOOLCHAIN_FILE=cmake/arm-none-eabi.cmake
+      - run: cmake -S STM32 -B build -G Ninja -DCMAKE_TOOLCHAIN_FILE=cmake/arm-none-eabi.cmake -DAX_IMU_BUS=${{ matrix.imu_bus }}
       - run: cmake --build build
       - run: arm-none-eabi-size build/*.elf
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: stm32-firmware
+          name: stm32-firmware-bus${{ matrix.imu_bus }}
           path: |
             build/*.bin
 
-  python-tests:
+  host-tests:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
@@ -29,3 +32,7 @@ jobs:
       - run: python -m pip install numpy matplotlib
       - run: python tools/test_timing_tools.py
       - run: python tools/test_la_report.py
+      - run: |
+          cc -I tools/host_stubs -I STM32/Driver -I STM32/Driver/ax_mpu6050 -I STM32/Driver/ax_mpu6050/eMPL \
+            tools/test_dmp_packet.c -lm -o dmp_packet
+          ./dmp_packet

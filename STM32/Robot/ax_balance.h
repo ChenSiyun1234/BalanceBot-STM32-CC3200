@@ -10,6 +10,7 @@
 
 /* One control step; see ax_balance.c. The IMU interrupt calls it, and so does the PC-side simulation. */
 void Balance_ControlStep(uint8_t fresh);
+void Balance_IMUTick(void);
 
 
 

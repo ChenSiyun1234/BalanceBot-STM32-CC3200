@@ -7,11 +7,15 @@ set(CMAKE_C_EXTENSIONS ON)
 
 # Source groups and include paths from the Keil project; one executable per Keil target.
 set(MPU_SOURCES
+    Driver/ax_mpu6050/ax_imu_bus.c
     Driver/ax_mpu6050/ax_mpu6050.c
     Driver/ax_mpu6050/ax_mpu6050_dmp.c
     Driver/ax_mpu6050/eMPL/inv_mpu.c
     Driver/ax_mpu6050/eMPL/inv_mpu_dmp_motion_driver.c
 )
+
+# How the MPU-6050 is read: 0 bit-banged I2C, 1 I2C2 blocking, 2 I2C2 with DMA (see ax_imu_bus.h)
+set(AX_IMU_BUS 0 CACHE STRING "IMU bus mode: 0, 1 or 2")
 
 set(STDPERIPH Libraries/STM32F10x_StdPeriph_Driver)
 set(CMSIS Libraries/CMSIS/CM3)
@@ -85,7 +89,7 @@ foreach(target IN ITEMS balancebot balancebot_timing balancebot_sysid)
         Driver/ax_mpu6050
         Driver/ax_mpu6050/eMPL
     )
-    target_compile_definitions(${target} PRIVATE USE_STDPERIPH_DRIVER STM32F10X_MD)
+    target_compile_definitions(${target} PRIVATE USE_STDPERIPH_DRIVER STM32F10X_MD AX_IMU_BUS=${AX_IMU_BUS})
     target_compile_options(${target} PRIVATE
         -mcpu=cortex-m3 -mthumb
         $<$<COMPILE_LANGUAGE:C>:-Os;-ffunction-sections;-fdata-sections;-Wall;-Wextra;--specs=nano.specs>

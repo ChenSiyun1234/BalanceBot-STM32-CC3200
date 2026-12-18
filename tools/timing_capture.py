@@ -16,7 +16,7 @@ from time import perf_counter
 
 
 PLOT_COLUMNS = ("t_host", "ch1", "ch2", "ch3", "ch4", "ch5", "ch6")
-TIMING_COLUMNS = ("t_host", "period_cycles", "duration_cycles")
+TIMING_COLUMNS = ("t_host", "period_cycles", "duration_cycles", "latency_cycles")
 SYSID_COLUMNS = ("t_host", "seq", "tilt", "gyro", "enc_a", "enc_b", "pwm_l", "pwm_r", "flags")
 MAX_LINE_BYTES = 256
 UINT32_MAX = 2**32 - 1
@@ -78,6 +78,7 @@ def capture(port, seconds, out):
     plot_out = out.with_name(f"{out.stem}_plot.csv")
     sysid_out = out.with_name(f"{out.stem}_sysid.csv")
     timing_rows = plot_rows = dropped = failures = sysid_rows = sysid_dropped = 0
+    last_te = None
     sysid_file = sysid = None
     with out.open("w", newline="", encoding="utf-8") as timing_file, \
             plot_out.open("w", newline="", encoding="utf-8") as plot_file:
@@ -93,10 +94,19 @@ def capture(port, seconds, out):
                     failures += 1
                     continue
                 if line.startswith(b"TP "):
-                    values = integers(line[3:], 2, unsigned=True)
+                    values = integers(line[3:], 3, unsigned=True)
+                    if values is None:
+                        values = integers(line[3:], 2, unsigned=True)
+                        if values is not None:
+                            values = (*values, values[1])
                     if values is not None:
                         timing.writerow((t_host, *values))
                         timing_rows += 1
+                        continue
+                elif line.startswith(b"TE "):
+                    values = integers(line[3:], 3, unsigned=True)
+                    if values is not None:
+                        last_te = values
                         continue
                 elif line.startswith(b"TD "):
                     values = integers(line[3:], 1, unsigned=True)
@@ -132,7 +142,7 @@ def capture(port, seconds, out):
         finally:
             if sysid_file is not None:
                 sysid_file.close()
-    return timing_rows, plot_rows, dropped, failures, sysid_rows, sysid_dropped
+    return timing_rows, plot_rows, dropped, failures, sysid_rows, sysid_dropped, last_te
 
 
 def main():
@@ -143,9 +153,11 @@ def main():
     parser.add_argument("--out", type=Path, required=True, help="timing CSV path")
     args = parser.parse_args()
     with open_serial(args.port, args.baud) as port:
-        timing_rows, plot_rows, dropped, failures, sysid_rows, sysid_dropped = capture(port, args.seconds, args.out)
+        timing_rows, plot_rows, dropped, failures, sysid_rows, sysid_dropped, last_te = capture(port, args.seconds, args.out)
     print(f"Timing rows: {timing_rows}, telemetry rows: {plot_rows}, "
           f"dropped (last TD): {dropped}, parse failures: {failures}")
+    if last_te is not None:
+        print("Last TE", *last_te)
     if sysid_rows:
         print(f"System-identification rows: {sysid_rows}, dropped (last SD): {sysid_dropped}")
 

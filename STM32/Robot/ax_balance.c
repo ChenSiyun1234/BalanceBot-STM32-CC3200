@@ -30,8 +30,15 @@
  */
 #include "ax_balance.h"
 #include "ax_robot.h"
+#include "../Driver/ax_mpu6050/ax_imu_bus.h"
 #define AX_TIMING_IMPLEMENTATION
 #include "ax_timing.h"
+#if AX_IMU_BUS != AX_IMU_BUS_SOFT
+static volatile uint8_t imu_age_ms;
+#define AX_IMU_STALE (imu_age_ms >= 100)
+#else
+#define AX_IMU_STALE 0
+#endif
 #define AX_SYSID_IMPLEMENTATION
 #include "ax_sysid.h"
 
@@ -53,25 +60,85 @@ void Balance_FallProtect(void);
 void Balance_PutDown(void);
 void Balance_AutoMidpoint(void);
 
+#if AX_IMU_BUS != AX_IMU_BUS_SOFT
+/* If PA5 itself goes quiet, no control step will clear the last PWM. */
+void Balance_IMUTick(void)
+{
+#if AX_IMU_BUS == AX_IMU_BUS_HW_DMA
+    AX_IMU_DMATick();
+#endif
+    if (ax_dmp_ready && imu_age_ms < 100 && ++imu_age_ms == 100)
+    {
+        ax_robot_move_enable = 0;
+        AX_MOTOR_A_SetSpeed(0);
+        AX_MOTOR_B_SetSpeed(0);
+    }
+}
+
+static void Balance_IMUStep(uint8_t fresh)
+{
+    static uint32_t last_fresh;
+    if (!fresh && g_balance_isr_cnt - last_fresh >= 20)
+        imu_age_ms = 100;
+
+    if (AX_IMU_STALE)
+        ax_robot_move_enable = 0;
+    Balance_ControlStep(fresh);
+    if (AX_IMU_STALE)
+        ax_robot_move_enable = 0;   /* PutDown can re-arm on a stale angle. */
+    if (fresh)
+    {
+        last_fresh = g_balance_isr_cnt;
+        imu_age_ms = 0;
+    }
+}
+#endif
+
 /* MPU6050 INT (PA5/EXTI line 5), fires every 5 ms (measured 199.8 Hz); the DMP has a new
    quaternion on every other interrupt, so half the runs reuse the previous angle */
 void EXTI9_5_IRQHandler(void)
 {
     uint8_t fresh;
-    AX_TIMING_ISR_LOCALS()
 
     if (EXTI_GetITStatus(EXTI_Line5) != RESET)
     {
         EXTI_ClearITPendingBit(EXTI_Line5);
+#if AX_IMU_BUS != AX_IMU_BUS_SOFT
+        if (!ax_dmp_ready)   /* Configuration still owns I2C2. */
+            return;
+#endif
         AX_TIMING_ISR_BEGIN()
         g_balance_isr_cnt++;   /* DEBUG: count data-ready events to measure the loop rate */
 
-        /* read the IMU via the DMP */
+#if AX_IMU_BUS == AX_IMU_BUS_HW_DMA
+        if (AX_MPU6050_DMP_Start())
+        {
+            AX_TIMING_ISR_PAUSE()
+            return;
+        }
+        fresh = 0;
+#else
         fresh = AX_MPU6050_DMP_GetData(ax_gyro_data, ax_acc_data, ax_angle_data);
+#endif
+#if AX_IMU_BUS == AX_IMU_BUS_SOFT
         Balance_ControlStep(fresh);
+#else
+        Balance_IMUStep(fresh);
+#endif
         AX_TIMING_ISR_END()
     }
 }
+
+#if AX_IMU_BUS == AX_IMU_BUS_HW_DMA
+void DMA1_Channel5_IRQHandler(void)
+{
+    if (!AX_IMU_DMAActive())
+        return;
+    AX_TIMING_ISR_RESUME()
+    Balance_IMUStep(AX_MPU6050_DMP_Finish(ax_gyro_data, ax_acc_data, ax_angle_data));
+    AX_TIMING_ISR_END()
+}
+#endif
 
 /* One control step: the three loops, the motor mix and the safety checks. Call it once per IMU
    interrupt, after ax_gyro_data / ax_angle_data hold the latest sample (fresh = 1 when the DMP

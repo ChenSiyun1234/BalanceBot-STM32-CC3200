@@ -55,20 +55,19 @@ void AX_TIMING_PrintSamples(void);
 typedef struct
 {
     uint32_t period;
-    uint32_t duration;
+    uint32_t cpu, latency;
 } AX_TIMING_Sample;
 
 static volatile AX_TIMING_Sample ax_timing_samples[AX_TIMING_CAPACITY];
 static volatile uint32_t ax_timing_head, ax_timing_tail, ax_timing_dropped;
 
-static __INLINE void AX_TIMING_Record(uint32_t t0, uint32_t t1)
-{
-    static uint32_t previous_t0;
-    static uint8_t have_previous;
-    uint32_t period, head, slot;
+static uint32_t ax_timing_t0, ax_timing_period, ax_timing_gap;
 
-    period = t0 - previous_t0;
-    previous_t0 = t0;
+static __INLINE void AX_TIMING_Record(uint32_t latency)
+{
+    static uint8_t have_previous;
+    uint32_t head, slot;
+
     if (!have_previous)
     {
         have_previous = 1;
@@ -83,24 +82,40 @@ static __INLINE void AX_TIMING_Record(uint32_t t0, uint32_t t1)
     }
 
     slot = head & (AX_TIMING_CAPACITY - 1u);
-    /* Publish the slot after both volatile writes are visible to the task. */
-    ax_timing_samples[slot].period = period;
-    ax_timing_samples[slot].duration = t1 - t0;
+    /* Publish the slot after all volatile writes are visible to the task. */
+    ax_timing_samples[slot].period = ax_timing_period;
+    ax_timing_samples[slot].cpu = latency - ax_timing_gap;
+    ax_timing_samples[slot].latency = latency;
     ax_timing_head = head + 1u;
 }
 
 void AX_TIMING_PrintSamples(void)
 {
     static uint32_t reported_drops;
-    uint32_t tail, slot, period, duration, dropped;
+    uint32_t tail, slot, period, cpu, latency, dropped;
+#if AX_IMU_BUS != AX_IMU_BUS_SOFT
+    static uint32_t last_errors, last_recoveries, last_overruns;
+    uint32_t mask = __get_PRIMASK();
+    __disable_irq();
+    uint32_t errors = g_imu_bus_errors, recoveries = g_imu_bus_recoveries, overruns = g_imu_overruns;
+    __set_PRIMASK(mask);
+    if (errors != last_errors || recoveries != last_recoveries || overruns != last_overruns)
+    {
+        printf("TE %lu %lu %lu\r\n", (unsigned long)errors, (unsigned long)recoveries, (unsigned long)overruns);
+        last_errors = errors;
+        last_recoveries = recoveries;
+        last_overruns = overruns;
+    }
+#endif
 
     while ((tail = ax_timing_tail) != ax_timing_head)
     {
         slot = tail & (AX_TIMING_CAPACITY - 1u);
         period = ax_timing_samples[slot].period;
-        duration = ax_timing_samples[slot].duration;
+        cpu = ax_timing_samples[slot].cpu;
+        latency = ax_timing_samples[slot].latency;
         ax_timing_tail = tail + 1u;
-        printf("TP %lu %lu\r\n", (unsigned long)period, (unsigned long)duration);
+        printf("TP %lu %lu %lu\r\n", (unsigned long)period, (unsigned long)cpu, (unsigned long)latency);
     }
     dropped = ax_timing_dropped;
     if (dropped != reported_drops)
@@ -110,22 +125,33 @@ void AX_TIMING_PrintSamples(void)
     }
 }
 
-#define AX_TIMING_ISR_LOCALS() uint32_t ax_timing_t0;
 #define AX_TIMING_ISR_BEGIN() do { \
+    uint32_t previous = ax_timing_t0; \
     GPIOA->BSRR = GPIO_Pin_0; \
     ax_timing_t0 = DWT->CYCCNT; \
+    ax_timing_period = ax_timing_t0 - previous; \
+    ax_timing_gap = 0; \
+} while (0);
+#define AX_TIMING_ISR_PAUSE() do { \
+    ax_timing_gap = DWT->CYCCNT; \
+    GPIOA->BRR = GPIO_Pin_0; \
+} while (0);
+#define AX_TIMING_ISR_RESUME() do { \
+    GPIOA->BSRR = GPIO_Pin_0; \
+    ax_timing_gap = DWT->CYCCNT - ax_timing_gap; \
 } while (0);
 #define AX_TIMING_ISR_END() do { \
-    uint32_t ax_timing_t1 = DWT->CYCCNT; \
+    uint32_t latency = DWT->CYCCNT - ax_timing_t0; \
     GPIOA->BRR = GPIO_Pin_0; \
-    AX_TIMING_Record(ax_timing_t0, ax_timing_t1); \
+    AX_TIMING_Record(latency); \
 } while (0);
 #endif
 
 #else
 #define AX_TIMING_Init()
 #define AX_TIMING_Drain()
-#define AX_TIMING_ISR_LOCALS()
+#define AX_TIMING_ISR_PAUSE()
+#define AX_TIMING_ISR_RESUME()
 #define AX_TIMING_ISR_BEGIN()
 #define AX_TIMING_ISR_END()
 #endif

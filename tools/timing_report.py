@@ -27,8 +27,13 @@ def report(csv_path, out_prefix, clock_mhz=CLOCK_MHZ, target_us=None):
     if not math.isfinite(clock_mhz) or clock_mhz <= 0:
         raise ValueError("clock frequency must be finite and positive")
     with Path(csv_path).open(newline="", encoding="utf-8") as source:
-        records = [(float(row["t_host"]), int(row["period_cycles"]), int(row["duration_cycles"]))
-                   for row in csv.DictReader(source)]
+        reader = csv.DictReader(source)
+        fields = reader.fieldnames or ()
+        columns = ["period_cycles", "duration_cycles"]
+        if "latency_cycles" in fields:
+            columns.append("latency_cycles")
+        records = [(float(row.get("t_host", 0)), *(int(row[key]) for key in columns))
+                   for row in reader]
     if not records:
         raise ValueError("no timing samples in the CSV")
     import matplotlib
@@ -36,7 +41,7 @@ def report(csv_path, out_prefix, clock_mhz=CLOCK_MHZ, target_us=None):
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
 
-    host_time, period, duration = np.array(records).T
+    host_time, period, duration, *latency = np.array(records).T
     period /= clock_mhz
     duration /= clock_mhz
 
@@ -57,6 +62,9 @@ def report(csv_path, out_prefix, clock_mhz=CLOCK_MHZ, target_us=None):
                            "deviation_us": float(deviation[i])} for i in worst],
     }
 
+    if latency:
+        summary["latency_us"] = statistics(latency[0] / clock_mhz)
+
     for name, values, label in (("period", period, "Period"), ("duration", duration, "Execution time")):
         fig, ax = plt.subplots(figsize=(8, 4), layout="constrained")
         ax.hist(values, bins=50, log=(name == "period"), color="tab:blue")
@@ -68,8 +76,9 @@ def report(csv_path, out_prefix, clock_mhz=CLOCK_MHZ, target_us=None):
         plt.close(fig)
 
     fig, ax = plt.subplots(figsize=(9, 4), layout="constrained")
-    ax.plot(host_time, period, linewidth=0.8)
-    ax.set(title="Loop period over time", xlabel="Host time (s)", ylabel="Period (µs)")
+    time = host_time if "t_host" in fields else np.cumsum(period) / 1e6
+    ax.plot(time, period, linewidth=0.8)
+    ax.set(title="Loop period over time", xlabel="Elapsed time (s)", ylabel="Period (µs)")
     fig.savefig(f"{out_prefix}_timeline.png", dpi=150, facecolor="white")
     plt.close(fig)
 
@@ -89,7 +98,9 @@ def main():
     except (OSError, ValueError, KeyError) as exc:
         parser.exit(1, f"{exc}\n")
     print(f"Samples: {summary['samples']}")
-    for label, key in (("Period", "period_us"), ("Execution time", "duration_us")):
+    for label, key in (("Period", "period_us"), ("Execution time", "duration_us"), ("Latency", "latency_us")):
+        if key not in summary:
+            continue
         stats = ", ".join(f"{name}={value:.3f}" for name, value in summary[key].items())
         print(f"{label} (us): {stats}")
     print(f"Largest deviations from {summary['reference_period_us']:.3f} us ({summary['reference']}, zero-based sample index):")
