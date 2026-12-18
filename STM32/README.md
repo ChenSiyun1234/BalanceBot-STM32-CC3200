@@ -2,7 +2,7 @@
 
 Self-balancing two-wheel robot on a generic **STM32F103C8T6 "Blue Pill"** with hand-wired discrete modules (MPU-6050 IMU, TB6612 motor/power board, dual encoders, HC-05 Bluetooth, HC-SR04 ultrasonic, SSD1306 OLED).
 
-I designed the balance control. The cascaded loop runs in the **MPU-6050 interrupt** on the on-chip **DMP** output, so the cart stays upright independent of the RTOS scheduler. I measured the interrupt at 199.8 Hz; the DMP delivers a new attitude on every other one, 100 times a second ([measurements](../README.md#timing-measured-on-the-cart)). The firmware runs on the Blue Pill with the hardware connections listed below. Around the control loop I wrote the TB6612 motor driver and the Bluetooth command set. I also rewrote the flash save and fixed the problems listed under [Engineering notes](#engineering-notes).
+I designed the balance control. The cascaded loop runs in the **MPU-6050 interrupt** on the on-chip **DMP** output, so the cart stays upright independent of the RTOS scheduler. I measured the interrupt at 199.8 Hz; the DMP delivers a new attitude on every other one, 100 times a second ([measurements](../README.md#measured-on-the-cart)). The firmware runs on the Blue Pill with the hardware connections listed below. Around the control loop I wrote the TB6612 motor driver and the Bluetooth command set. I also rewrote the flash save and fixed the problems listed under [Engineering notes](#engineering-notes).
 
 | | |
 |---|---|
@@ -99,7 +99,7 @@ The `XTARK_ROBOT_TIMING` target sets `AX_TIMING_PROBE=1` (see `Robot/ax_timing.h
 
 After a debug session, Keil leaves the DWT counter switched off and every line reads `TP 0 0`. Press RESET with the debugger idle before measuring.
 
-The results are in the [top-level README](../README.md#timing-measured-on-the-cart) and the raw data in [measurements/2026-12-16](../measurements/2026-12-16/README.md).
+The results are in the [top-level README](../README.md#measured-on-the-cart) and the raw data in [measurements/2026-12-16](../measurements/2026-12-16/README.md).
 
 ---
 
