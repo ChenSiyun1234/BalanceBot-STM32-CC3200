@@ -1,334 +1,773 @@
-"""Draw the STM32 build's wiring the way the boards look: a Blue Pill, the XTARK MD220A driver board and the modules.
-
-Run from the repository root: python tools/gen_board_wiring.py
-Writes STM32/images/wiring_boards.png (SVG drawn here, rasterised with PyMuPDF).
-The MD220A follows the photo and header labels in XTARK's R3T chassis manual; it is drawn turned 180 degrees so its
-signal header faces the Blue Pill, with the silkscreen text kept upright.
-"""
+"""Run from the repository root with python tools/gen_board_wiring.py."""
 
 from pathlib import Path
+from xml.sax.saxutils import escape
 
-import fitz  # PyMuPDF
+import pymupdf
+from PIL import Image
 
-OUT = Path(__file__).resolve().parent.parent / "STM32" / "images" / "wiring_boards.png"
-W, H = 1800, 1640
-FONT = "Helvetica, Arial, sans-serif"
-
-# Blue Pill headers, USB on the left, component side up (matches the board's silkscreen).
-TOP_ROW = ["G", "G", "3.3", "R", "B11", "B10", "B1", "B0", "A7", "A6", "A5", "A4", "A3", "A2", "A1", "A0",
-           "C15", "C14", "C13", "VB"]
-BOTTOM_ROW = ["B12", "B13", "B14", "B15", "A8", "A9", "A10", "A11", "A12", "A15", "B3", "B4", "B5", "B6",
-              "B7", "B8", "B9", "5V", "G", "3.3"]
-# MD220A signal header as seen after turning the board 180 degrees (left to right).
-MD_HEADER = [("PWMA", "DRIVER"), ("AIN2", "DRIVER"), ("AIN1", "DRIVER"), ("STBY", "DRIVER"), ("BIN1", "DRIVER"),
-             ("BIN2", "DRIVER"), ("PWMB", "DRIVER"), ("3V3", "POWER"), ("5V", "POWER"), ("GND", "POWER"),
-             ("ADC", "ADC"), ("E1B", "ENCODER"), ("E1A", "ENCODER"), ("E2B", "ENCODER"), ("E2A", "ENCODER")]
-
-COL = {"motor": "#d64541", "enc": "#2e9e5b", "imu": "#2f7fd1", "bt": "#8e5bc9", "sonar": "#16a3a3",
-       "oled": "#e08a1e", "v5": "#c0392b", "gnd": "#333333"}
-
-e = []
-
-
-def add(s):
-    e.append(s)
+ROOT = Path(__file__).resolve().parents[1]
+OUT = ROOT / "STM32/images/wiring_boards"
+DRAFT = ROOT / "tools/diagram_drafts"
+W, H = 860, 1090
+MM = 4.5
+P = 2.54 * MM
+INK, MUTED, PAPER = "#172c43", "#42566b", "#f9fbfd"
+SILK, GOLD, TIN, DARK = "#f0f6f6", "#efb341", "#c8d1d3", "#202631"
+BLUE, TEAL, VIOLET = "#217bd9", "#009aa5", "#9255d8"
+AMBER, GREEN, RED, BLACK, OLED = "#ea8721", "#199764", "#df414a", "#354354", "#537ba2"
+svg = []
+add = svg.append
+pins = {}
+routes = {}
+labels = []
+fonts = [pymupdf.Font("helv"), pymupdf.Font("hebo")]
 
 
-def rect(x, y, w, h, fill, stroke="none", sw=0, rx=0, op=1, dash=None):
-    d = f' stroke-dasharray="{dash}"' if dash else ""
-    add(f'<rect x="{x:.1f}" y="{y:.1f}" width="{w:.1f}" height="{h:.1f}" rx="{rx}" fill="{fill}" '
-        f'stroke="{stroke}" stroke-width="{sw}" opacity="{op}"{d}/>')
+def rect(x, y, w, h, fill, r=0, edge="none", sw=0, alpha=1):
+    add(
+        f'<rect x="{x:.3f}" y="{y:.3f}" width="{w:.3f}" height="{h:.3f}" rx="{r}" '
+        f'fill="{fill}" stroke="{edge}" stroke-width="{sw}" opacity="{alpha}"/>'
+    )
 
 
-def circle(cx, cy, r, fill, stroke="none", sw=0):
-    add(f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="{r}" fill="{fill}" stroke="{stroke}" stroke-width="{sw}"/>')
+def dot(x, y, r, fill, edge="none", sw=0):
+    add(f'<circle cx="{x:.3f}" cy="{y:.3f}" r="{r}" fill="{fill}" stroke="{edge}" stroke-width="{sw}"/>')
 
 
-def text(x, y, s, size=13, fill="#222", weight="normal", anchor="middle", rot=0, italic=False):
-    t = f' transform="rotate({rot} {x:.1f} {y:.1f})"' if rot else ""
-    st = ' font-style="italic"' if italic else ""
-    add(f'<text x="{x:.1f}" y="{y:.1f}" font-family="{FONT}" font-size="{size}" fill="{fill}" '
-        f'font-weight="{weight}" text-anchor="{anchor}"{st}{t}>{s}</text>')
+def path(d, color, width=1, fill="none", alpha=1):
+    add(
+        f'<path d="{d}" stroke="{color}" stroke-width="{width}" fill="{fill}" '
+        f'stroke-linejoin="round" stroke-linecap="round" opacity="{alpha}"/>'
+    )
 
 
-def path(d, stroke, sw=3, fill="none", op=1):
-    add(f'<path d="{d}" fill="{fill}" stroke="{stroke}" stroke-width="{sw}" stroke-linejoin="round" '
-        f'stroke-linecap="round" opacity="{op}"/>')
+def line(x, y, u, v, color, width=1):
+    path(f"M{x} {y} L{u} {v}", color, width)
 
 
-def pins(x, y, n, pitch, body="#1b1b1b", metal="#c9a227", vertical=False, size=16):
-    pts = []
-    for i in range(n):
-        cx, cy = (x, y + i * pitch) if vertical else (x + i * pitch, y)
-        rect(cx - size / 2, cy - size / 2, size, size, body, rx=2)
-        rect(cx - 3.5, cy - 3.5, 7, 7, metal, rx=1)
-        pts.append((cx, cy))
-    return pts
+def rotate(x, y, angle):
+    add(f'<g transform="rotate({angle} {x} {y})">')
 
 
-def wire(points, colour, sw=3.2):
-    """Orthogonal wire through the points, rounded corners, white halo so crossings stay readable."""
-    d = f"M {points[0][0]:.1f} {points[0][1]:.1f}"
-    for (x0, y0), (x1, y1), (x2, y2) in zip(points, points[1:], points[2:]):
-        l0 = max(abs(x1 - x0), abs(y1 - y0)) or 1
-        l1 = max(abs(x2 - x1), abs(y2 - y1)) or 1
-        rr = min(10, l0 / 2, l1 / 2)
-        ax, ay = x1 - (x1 - x0) / l0 * rr, y1 - (y1 - y0) / l0 * rr
-        bx, by = x1 + (x2 - x1) / l1 * rr, y1 + (y2 - y1) / l1 * rr
-        d += f" L {ax:.1f} {ay:.1f} Q {x1:.1f} {y1:.1f} {bx:.1f} {by:.1f}"
-    d += f" L {points[-1][0]:.1f} {points[-1][1]:.1f}"
-    path(d, "#ffffff", sw + 3)
-    path(d, colour, sw)
+def end():
+    add("</g>")
 
 
-def tag(x, y, s, colour):
-    w = 7.3 * len(s) + 20
-    rect(x - w / 2, y - 13, w, 25, "#ffffff", colour, 1.6, rx=12)
-    text(x, y + 4.5, s, 12.5, colour, "bold")
+def text(x, y, value, size=6, color=SILK, bold=False, angle=0):
+    width = fonts[bold].text_length(value, size)
+    if size >= 15:
+        assert size * 0.718 >= 11
+        labels.append((x - width / 2, y - size * 0.45, x + width / 2, y + size * 0.52, value))
+    if angle:
+        rotate(x, y, angle)
+    add(
+        f'<text x="{x - width / 2:.3f}" y="{y + 0.35 * size:.3f}" font-family="Helvetica,Arial,sans-serif" '
+        f'font-size="{size}" font-weight="{"bold" if bold else "normal"}" fill="{color}">{escape(value)}</text>'
+    )
+    if angle:
+        end()
 
 
-def mark(pt, colour):
-    circle(pt[0], pt[1], 11, "none", colour, 3)
+def shadow(x, y, w, h, r):
+    for offset, spread, alpha in [(5, 5, 0.024), (4, 3, 0.045), (3, 1.5, 0.08), (2, 0, 0.14)]:
+        rect(
+            x - spread,
+            y + offset - spread,
+            w + 2 * spread,
+            h + 2 * spread,
+            "#193044",
+            r + spread,
+            alpha=alpha,
+        )
 
 
-def caption(x, y, title, sub, colour):
-    text(x, y, title, 16, colour, "bold")
-    if sub:
-        text(x, y + 19, sub, 12.5, "#555")
+def pcb(x, y, w, h, color, r=2):
+    shadow(x, y, w, h, r)
+    rect(x, y + 2, w, h, "#162e43", r)
+    rect(x, y, w, h, color, r)
+    line(x + r, y + 0.7, x + w - r, y + 0.7, "#7192a4", 0.9)
 
 
-def board(x, y, w, h, fill, edge="#00000040", holes=True):
-    rect(x + 4, y + 6, w, h, "#000", rx=8, op=0.10)
-    rect(x, y, w, h, fill, edge, 1.5, rx=8)
-    if holes:
-        for hx, hy in [(x + 12, y + 12), (x + w - 12, y + 12), (x + 12, y + h - 12), (x + w - 12, y + h - 12)]:
-            circle(hx, hy, 5, "#ffffff", "#cfd6e0", 1.5)
+def hole(x, y, r):
+    dot(x, y, r + 2, TIN, SILK, 0.9)
+    dot(x, y, r, PAPER, "#525b63", 1.4)
 
 
-# ============================================================================ Blue Pill
-BP_X, BP_Y, BP_W, BP_H = 560, 430, 700, 290
-PITCH = 33.2
-x0 = BP_X + (BP_W - PITCH * 19) / 2 + 6
-rect(BP_X + 6, BP_Y + 8, BP_W, BP_H, "#000", rx=10, op=0.12)
-rect(BP_X, BP_Y, BP_W, BP_H, "#1f5fbf", "#164a96", 2, rx=10)
-top_xy = pins(x0, BP_Y + 26, 20, PITCH)
-bot_xy = pins(x0, BP_Y + BP_H - 26, 20, PITCH)
-top_pins = {n: p for n, p in zip(TOP_ROW, top_xy)}
-bot_pins = {n: p for n, p in zip(BOTTOM_ROW, bot_xy) if n not in bot_pins_skip} if (bot_pins_skip := ()) == () else {}
-bot_pins = dict(zip(BOTTOM_ROW[:18], bot_xy[:18]))
-bot_pins["G"] = bot_xy[18]
-for n, (cx, cy) in zip(TOP_ROW, top_xy):
-    text(cx, cy + 27, n, 11.5, "#e9f0ff")
-for n, (cx, cy) in zip(BOTTOM_ROW, bot_xy):
-    text(cx, cy - 17, n, 11.5, "#e9f0ff")
-rect(BP_X - 26, BP_Y + BP_H / 2 - 22, 40, 44, "#b8bec6", "#8a9099", 1.5, rx=4)          # micro-USB
-rect(BP_X - 20, BP_Y + BP_H / 2 - 12, 26, 24, "#3a3f45", rx=3)
-swd = pins(BP_X + BP_W - 26, BP_Y + 92, 4, PITCH, vertical=True)                       # SWD header
-for (cx, cy), lab in zip(swd, ["3.3", "DIO", "DCLK", "G"]):
-    text(cx - 18, cy + 4, lab, 11, "#e9f0ff", anchor="end")
-cx, cy = BP_X + BP_W * 0.52, BP_Y + BP_H / 2                                           # LQFP48 at 45 deg
-add(f'<g transform="rotate(45 {cx} {cy})">')
-rect(cx - 52, cy - 52, 104, 104, "#1d1d1f", "#000", 1, rx=4)
-for i in range(12):
-    o = -44 + i * 8
-    rect(cx + o - 2, cy - 60, 4, 8, "#b9bec4"); rect(cx + o - 2, cy + 52, 4, 8, "#b9bec4")
-    rect(cx - 60, cy + o - 2, 8, 4, "#b9bec4"); rect(cx + 52, cy + o - 2, 8, 4, "#b9bec4")
-circle(cx - 36, cy - 36, 4, "#333")
-add("</g>")
-text(cx, cy - 4, "STM32", 15, "#d9d9d9", "bold")
-text(cx, cy + 14, "F103C8T6", 12, "#bdbdbd")
-rect(cx + 96, cy - 30, 30, 60, "#d0d4d9", "#9aa0a8", 1.5, rx=14)
-text(cx + 111, cy + 4, "8M", 10, "#555")
-rect(cx + 150, cy - 28, 34, 46, "#2a2a2a", rx=3)
-rect(BP_X + 112, cy - 60, 30, 30, "#e8e8e8", "#999", 1, rx=3)
-circle(BP_X + 127, cy - 45, 9, "#333")
-text(BP_X + 127, cy - 70, "RESET", 10, "#e9f0ff")
-for jy in (cy + 6, cy + 34):
-    rect(BP_X + 70, jy - 9, 40, 18, "#f1c40f", "#b7950b", 1, rx=3)
-text(BP_X + 90, cy + 62, "BOOT", 10, "#e9f0ff")
-circle(BP_X + 170, cy + 42, 5, "#ff5a4f")
-circle(BP_X + 190, cy + 42, 5, "#7CFC6a")
-caption(BP_X - 150, BP_Y + 120, "Blue Pill", None, "#1f5fbf")
-text(BP_X - 150, BP_Y + 142, "STM32F103C8T6", 13, "#444")
-text(BP_X - 150, BP_Y + 160, "72 MHz Cortex-M3", 13, "#444")
+def pad(x, y, r=3.4):
+    dot(x, y + 0.6, r + 0.5, "#263f51")
+    dot(x, y, r, TIN)
+    dot(x, y, r * 0.59, "#657481")
+    dot(x - 0.8, y - 0.9, r * 0.35, "#f9ffff")
 
-# ============================================================================ top modules
-gx, gy = 150, 130                                                                       # GY-521
-board(gx, gy, 200, 130, "#2a62c7")
-rect(gx + 78, gy + 30, 44, 44, "#1c1c1c", rx=3)
-text(gx + 100, gy + 56, "MPU", 10, "#ccc")
-gy_pins = dict(zip(["VCC", "GND", "SCL", "SDA", "XDA", "XCL", "AD0", "INT"], pins(gx + 26, gy + 112, 8, 21)))
-for n, (px, py) in gy_pins.items():
-    text(px, py - 16, n, 8.5, "#e9f0ff")
-caption(gx + 100, gy - 32, "MPU-6050 (GY-521)", "I²C + data-ready interrupt", COL["imu"])
 
-hx, hy = 690, 130                                                                       # HC-05
-board(hx, hy, 230, 120, "#2a62c7")
-rect(hx + 30, hy + 18, 170, 58, "#1e8a4c", "#14693a", 1, rx=4)
-path(" ".join(f"{'M' if i == 0 else 'L'} {hx + 150 + (i % 2) * 36:.0f} {hy + 24 + i * 6:.0f}" for i in range(9)),
-     "#d4af37", 2)
-rect(hx + 50, hy + 32, 40, 30, "#222", rx=2)
-bt_pins = dict(zip(["STATE", "RXD", "TXD", "GND", "VCC", "EN"], pins(hx + 52, hy + 102, 6, 25)))
-for n, (px, py) in bt_pins.items():
-    text(px, py - 14, n, 8.5, "#e9f0ff")
-caption(hx + 115, hy - 32, "HC-05 Bluetooth", "UART, 9600 baud", COL["bt"])
+def chip(x, y, w, h, n, angle=0, quad=False):
+    rotate(x, y, angle)
+    for a in [0, 90] if quad else [0]:
+        rotate(x, y, a)
+        for i in range(n):
+            px = x + (i - (n - 1) / 2) * w / n
+            rect(px - w / n * 0.3, y - h / 2 - 3, w / n * 0.6, h + 6, TIN, 0.25)
+        end()
+    rect(x - w / 2, y - h / 2 + 1, w, h, "#10141b", 1)
+    rect(x - w / 2, y - h / 2, w, h, "#272c35", 1, "#111d29", 0.6)
+    line(x - w / 2 + 1, y - h / 2 + 1, x + w / 2 - 1, y - h / 2 + 1, "#535862", 0.65)
+    dot(x - w * 0.34, y - h * 0.32, min(w, h) * 0.067, "#121b25")
+    end()
 
-sx, sy = 1190, 130                                                                      # HC-SR04
-board(sx, sy, 260, 130, "#2a62c7")
-for ox in (62, 198):
-    circle(sx + ox, sy + 52, 38, "#c7ccd2", "#9aa1aa", 2)
-    circle(sx + ox, sy + 52, 28, "#6e757d")
-    circle(sx + ox, sy + 52, 24, "#8d949c")
-rect(sx + 116, sy + 28, 28, 16, "#d0d4d9", rx=7)
-sr_pins = dict(zip(["VCC", "Trig", "Echo", "Gnd"], pins(sx + 90, sy + 112, 4, 27)))
-for n, (px, py) in sr_pins.items():
-    text(px, py - 14, n, 9, "#e9f0ff")
-caption(sx + 130, sy - 32, "HC-SR04 ultrasonic", "trigger and echo", COL["sonar"])
 
-# ============================================================================ OLED (right)
-ox, oy = 1470, 470
-board(ox, oy, 200, 170, "#2a62c7")
-rect(ox + 16, oy + 46, 168, 98, "#0b0b0d", "#333", 1, rx=3)
-for i, line in enumerate(["A:+003 M:+0000", "P:0950 D:050", "vP:02300"]):
-    text(ox + 28, oy + 76 + i * 22, line, 13, "#58b7ff", anchor="start")
-oled_pins = dict(zip(["GND", "VCC", "SCL", "SDA"], pins(ox + 62, oy + 18, 4, 25)))
-for n, (px, py) in oled_pins.items():
-    text(px, py + 23, n, 9, "#e9f0ff")
-caption(ox + 100, oy + 196, "0.96″ OLED (SSD1306)", "I²C status screen", COL["oled"])
+def smd(x, y, w=8, h=4, color="#c9a57a", angle=0):
+    rotate(x, y, angle)
+    rect(x - w / 2, y - h / 2, w, h, TIN, 0.6)
+    rect(x - w * 0.29, y - h / 2, w * 0.58, h, color, 0.35)
+    end()
 
-# ============================================================================ MD220A driver board (turned 180)
-DX, DY, DW, DH = 470, 880, 560, 470
-rect(DX + 5, DY + 7, DW, DH, "#000", rx=18, op=0.14)
-rect(DX, DY, DW, DH, "#151517", "#000", 1.5, rx=18)
-rect(DX + DW / 2 - 52, DY + DH - 46, 104, 50, "#ffffff")                               # edge notch
-for hx_, hy_ in [(DX + 30, DY + 30), (DX + DW - 30, DY + 30), (DX + 30, DY + DH - 30), (DX + DW - 30, DY + DH - 30)]:
-    circle(hx_, hy_, 17, "#d8dbe0", "#9aa0a8", 2); circle(hx_, hy_, 9, "#ffffff")
-# signal header (yellow) with group boxes like the silkscreen
-hx0, hp = DX + 82, 27.5
-md_xy = pins(hx0, DY + 54, 15, hp, body="#f4d03f", metal="#b7950b", size=18)
-md_pins = {n: p for (n, _), p in zip(MD_HEADER, md_xy)}
-for (n, _), (px, py) in zip(MD_HEADER, md_xy):
-    text(px + 4, py + 18, n, 10, "#e8e8e8", anchor="start", rot=90)
-for grp, a, b in (("DRIVER", 0, 6), ("POWER", 7, 9), ("ADC", 10, 10), ("ENCODER", 11, 14)):
-    xa, xb = md_xy[a][0] - 14, md_xy[b][0] + 14
-    rect(xa, DY + 30, xb - xa, 78, "none", "#e8e8e8", 1, rx=3, dash="3 3")
-    text((xa + xb) / 2, DY + 124, grp, 10, "#cfcfcf", "bold")
-# left side: VOUT terminal and the red 3V3 / 5V output header
-rect(DX - 18, DY + 300, 66, 92, "#1f6fd1", "#16559f", 1.5, rx=4)
-for k in range(2):
-    circle(DX + 14, DY + 324 + k * 44, 13, "#c9ced6", "#8a929c", 1.5)
-text(DX + 62, DY + 396, "VOUT", 9, "#cfcfcf", anchor="start")
-pins(DX + 28, DY + 150, 6, 22, body="#d63a3a", metal="#f0c24b", vertical=True, size=16)
-pins(DX + 50, DY + 150, 6, 22, body="#d63a3a", metal="#f0c24b", vertical=True, size=16)
-for k, lab in enumerate(["3V3"] * 3 + ["5V"] * 3):
-    text(DX + 66, DY + 154 + k * 22, lab, 9, "#cfcfcf", anchor="start")
-# right side: power switch, VIN terminal, DC jack
-rect(DX + DW - 70, DY + 140, 90, 52, "#b9bec4", "#80868e", 1.5, rx=3)
-rect(DX + DW + 14, DY + 158, 18, 16, "#222", rx=2)
-rect(DX + DW - 30, DY + 228, 66, 92, "#1f6fd1", "#16559f", 1.5, rx=4)
-for k in range(2):
-    circle(DX + DW + 2, DY + 252 + k * 44, 13, "#c9ced6", "#8a929c", 1.5)
-rect(DX + DW - 70, DY + 340, 96, 70, "#0e0e0e", "#3a3a3a", 1.5, rx=4)
-circle(DX + DW - 34, DY + 375, 16, "#2a2a2a", "#555", 2)
-text(DX + DW - 80, DY + 270, "VIN", 9, "#cfcfcf", anchor="end")
-# centre parts and silkscreen
-text(DX + DW / 2, DY + 168, "MOTOR DRIVER", 30, "#f2f2f2", "bold", italic=True)
-text(DX + DW / 2 + 128, DY + 168, "V1.0", 12, "#f2f2f2", italic=True, anchor="start")
-rect(DX + 300, DY + 200, 82, 82, "#3a3d42", "#666", 1.5, rx=6)
-text(DX + 341, DY + 248, "100", 22, "#b8bcc2", "bold")
-rect(DX + 150, DY + 214, 52, 30, "#141414", "#3a3a3a", 1, rx=2)
-text(DX + 205, DY + 300, "TB6612FNG", 15, "#f2f2f2", "bold")
-text(DX + 205, DY + 318, "TK-MD220A-V1.0", 11, "#d8d8d8")
-for cx_ in (DX + 170, DX + 390):                                                       # 220 uF capacitors
-    circle(cx_, DY + 370, 36, "#e9eaec", "#a0a4aa", 2)
-    text(cx_, DY + 366, "220", 11, "#333", "bold"); text(cx_, DY + 380, "25V", 9, "#333")
-rect(DX + 250, DY + 340, 60, 30, "#0c0c0c", "#444", 1, rx=2)                           # TB6612 chip
-for k in range(12):
-    rect(DX + 253 + k * 4.6, DY + 334, 2.2, 6, "#b9bec4"); rect(DX + 253 + k * 4.6, DY + 370, 2.2, 6, "#b9bec4")
-# motor sockets on the (now) bottom edge
-sockets = {}
-for k, (lab, sx_) in enumerate((("MOTOR-A", DX + 70), ("MOTOR-B", DX + DW - 70 - 150))):
-    rect(sx_, DY + DH - 20, 150, 46, "#f6f6f2", "#bcbcb4", 1.5, rx=4)
+
+def row(prefix, names, cx, cy, vertical=False):
+    names = names.split()
+    for i, name in enumerate(names):
+        offset = (i - (len(names) - 1) / 2) * P
+        pin = (cx, cy + offset) if vertical else (cx + offset, cy)
+        pins[prefix + "." + name] = pin
+        yield name, *pin
+
+
+def blue_pill():
+    x, y = 430, 292
+    pcb(x - 26.5 * MM, y - 11.25 * MM, 53 * MM, 22.5 * MM, "#10588e")
+    top = "G1 G2 3.3T R B11 B10 B1 B0 A7 A6 A5 A4 A3 A2 A1 A0 C15 C14 C13 VB"
+    bottom = "B12 B13 B14 B15 A8 A9 A10 A11 A12 A15 B3 B4 B5 B6 B7 B8 B9 5V G 3.3"
+    for side, names in [(-1, top), (1, bottom)]:
+        for name, u, v in row("MCU", names, x, y + side * 3 * P):
+            for dx in (-1.4, 1.4):
+                path(f"M{u + dx} {v} v{-side * 6} L{422 + (u - 422) * 0.23} {y + side * 6}", "#2374a6", 0.65)
+            pad(u, v, 3.9)
+            text(u, v + side * 10, {"G1": "G", "G2": "G", "3.3T": "3.3"}.get(name, name), 5.75)
+    rect(305, 275, 29, 35, "#465364", 2)
+    rect(304, 274, 28, 34, "#bbc5cd", 2)
+    rect(305, 276, 4, 30, "#eaf2f6", 1)
+    for v in (281, 297):
+        rect(317, v, 8, 5, "#586875", 1)
+    for i in range(5):
+        rect(331, 284 + i * 4, 6, 2, TIN)
+    rect(341, 265, 42, 26, "none", 1, SILK, 1)
+    for v in (272, 284):
+        rect(343, v - 5.7, 36, 11.4, DARK, 1)
+        rect(369, v - 2, 4, 4, GOLD)
+        rect(342, v - 5.6, 24, 11, "#11934a", 1)
+        rect(342, v - 5.6, 21, 2, "#60d88a", 0.8)
+        rect(345, v - 3, 7, 5, "#07532d", 1)
+        rect(347, v - 2, 2, 3, TIN)
+    text(387, 276, "BOOT", 5.2, angle=-90)
+    rect(347, 302, 32, 8, TIN)
+    rect(352, 296, 22, 20, DARK, 2)
+    rect(354, 297, 18, 17, TIN, 1)
+    rect(357, 300, 12, 11, "#fffcf4", 1.5, "#898b82", 1)
+    text(385, 306, "RESET", 5.5, angle=-90)
+    chip(422, 292, 31.5, 31.5, 12, -45, True)
+    text(422, 289, "STM32", 4.8, "#929ba4", True, -45)
+    text(425, 293, "F103C8T6", 4.05, "#929ba4", angle=-45)
+    rect(452, 266, 23, 53, "#778797", 11)
+    rect(451, 265, 22, 52, "#e5e7e7", 11)
+    rect(453, 267, 17, 47, "#c3c7c6", 8, "#90999b", 0.8)
+    line(456, 275, 456, 306, "#f5f4ea", 1.4)
+    text(463, 291, "8.000", 5, "#81878a", angle=-90)
+    smd(487, 292, 44, 13, DARK, 90)
+    rect(480, 274, 14, 35, "#333942", 2)
+    dot(484, 278, 1.4, "#111729")
+    for v in (276, 290, 304):
+        smd(502, v, 9, 4, "#cfd88c" if v != 290 else DARK)
+    text(505, 267, "PWR", 5)
+    text(504, 316, "PC13", 5)
+    for name, u, v in row("SWD", "G DCLK DIO 3.3", 530, y, True):
+        rect(u, v - 1.6, 39, 3.2, GOLD)
+        rect(539, v - 5.5, 11, 11, "#19252e", 1)
+        pad(u, v)
+        text(517, v, name, 4.55)
+
+
+def imu():
+    pcb(159.75, 65, 21 * MM, 16 * MM, "#185799")
+    for x in (169, 245):
+        hole(x, 75, 5.7)
+    for i in range(8):
+        line(167 + i * P, 130, 196 + i * 3, 99, "#2d75af", 0.85)
+    chip(206, 93, 19, 19, 6, quad=True)
+    for x in (179, 188, 225, 234):
+        for y in (89, 99, 109):
+            smd(x, y, 7, 3.5, DARK if y == 99 else "#d9af73")
+    smd(206, 75, 11, 5, "#e0e8ad")
+    text(206, 111, "MPU-6050", 5.6, bold=True)
+    for name, x, y in row("IMU", "VCC GND SCL SDA XDA XCL AD0 INT", 207, 130):
+        text(x, y - 9, name, 4.4)
+        pad(x, y)
+
+
+def sonar():
+    pcb(324.75, 59, 45 * MM, 20 * MM, "#145a9c")
+    for x in (331, 521):
+        for y in (65, 143):
+            hole(x, y, 2.4)
+    for x in (368, 484):
+        dot(x + 1, 107, 37, "#15344c")
+        for r, color in [
+            (36, "#939fa9"),
+            (34.8, "#eff3f3"),
+            (32, "#b9c3cb"),
+            (29.3, "#535e69"),
+            (27.8, "#1a2530"),
+        ]:
+            dot(x, 103, r, color)
+        for angle in (0, 90):
+            rotate(x, 103, angle)
+            for i in range(-11, 12):
+                t = i * 2.4
+                dy = (27**2 - t * t) ** 0.5
+                line(x + t, 103 - dy, x + t, 103 + dy, "#606973", 0.65)
+            end()
+        path(f"M{x - 32} 100 C{x - 30} 82 {x - 17} 71 {x + 2} 70", "#ffffff", 1.5)
+    text(426, 73, "HC-SR04", 8.3, bold=True)
+    rect(419, 82, 14, 34, "#e0e5e7", 7)
+    rect(421, 84, 10, 30, "#a4b2bd", 5)
+    line(423, 88, 423, 108, SILK, 0.9)
+    for name, x, y in row("US", "VCC Trig Echo GND", 426, 142):
+        pad(x, y)
+        text(x, y - 10, name, 4.55)
+
+
+def bluetooth():
+    pcb(652, 65, 37 * MM, 16 * MM, "#185489", 3)
+    for name, x, y in row("BT", "STATE RXD TXD GND VCC EN", 660, 101, True):
+        pad(x, y)
+        text(x + 14, y, name, 5.2)
+    add('<g transform="translate(52 0)">')
+    pcb(637, 71, 127, 60, "#13745d")
+    for i in range(13):
+        for y in (72, 126):
+            rect(641 + i * 6.5, y, 3.7, 4, GOLD, 0.5)
+    for i in range(8):
+        rect(637, 78 + i * 6, 4, 3, GOLD)
+    chip(669, 101, 30, 30, 10, quad=True)
+    rect(693, 81, 12, 21, TIN, 2)
+    rect(694, 82, 10, 19, "#e6e6db", 2)
+    chip(708, 115, 19, 11, 5)
+    for i in range(4):
+        smd(648, 84 + 10 * i, 6, 3)
+        smd(713, 82 + 6 * i, 8, 3)
+    rect(726, 73, 36, 56, "#225748")
+    path("M722 83 H731 V119 H738 V82 H745 V119 H752 V82 H759 V123", "#e3bd61", 2.9)
+    smd(632, 118, 10, 4, "#ed5350", 90)
+    rect(628, 75, 8, 10, TIN, 1)
+    dot(632, 80, 3, DARK)
+    end()
+
+
+def oled():
+    cx = 430 + 5 * P
+    pcb(cx - 60.75, 377, 27 * MM, 27 * MM, "#195b99")
+    for x in (cx - 51, cx + 51):
+        for y in (386, 489):
+            hole(x, y, 5.2)
+    for name, x, y in row("OLED", "GND VCC SCL SDA", cx, 385):
+        pad(x, y)
+        text(x, y + 8, name, 4.65)
+    rect(cx - 58, 397, 116, 83, "#192733", 1, "#d7e7ec", 1.3)
+    rect(cx - 54, 403, 108, 62, "#0b1623", 2)
+    path(f"M{cx - 54} 403 h54 l-47 62 h-7 Z", "none", 0, "#132130")
+    rect(cx - 19, 474, 38, 25, "#ab651f")
+    for i in range(13):
+        rect(cx - 17 + i * 2.8, 475, 1.2, 23, "#eeb64f")
+    rect(cx - 13, 475, 26, 22, "#252930")
+    rect(cx + 57, 414, 13, 19, "#159c95", 1)
+
+
+def socket(prefix, names, cx, y):
+    rect(cx - 41, y - 24, 82, 31, "#acb8c3", 2)
+    rect(cx - 40, y - 24, 80, 27, "#eff1ec", 2)
+    rect(cx - 36, y - 18, 72, 20, "#929da5", 1)
+    rect(cx - 34, y - 15, 68, 20, "#faf9f3", 1)
+    for name, x, v in row(prefix, names, cx, y):
+        rect(x - 3.5, v - 8, 7, 11, "#b3bcc0", 1)
+        rect(x - 2.7, v - 7, 5.4, 7, "#65737d", 0.8)
+    for dx in (-31, 25):
+        rect(cx + dx, y - 22, 6, 9, "#bac3c6", 0.5)
+    rect(cx - 17, y - 21, 34, 8, TIN, 1)
+    rect(cx - 15, y - 21, 30, 6, "#ffffff", 1)
+
+
+def driver():
+    pcb(281.5, 579, 66 * MM, 56 * MM, "#242931", 15)
+    for x in (299.5, 560.5):
+        for y in (594.75, 815.25):
+            hole(x, y, 7)
+    for group, names, mid in [
+        ("DRIVER", "PWMA AIN2 AIN1 STBY BIN1 BIN2 PWMB", 430 - 5 * P),
+        ("", "3V3 5V GND", 430 + P),
+        ("ADC", "ADC", 430 + 3 * P),
+        ("ENCODER", "E1B E1A E2B E2A", 430 + 5.5 * P),
+    ]:
+        for name, x, y in row("MD", names, mid, 595):
+            rect(x - 5.65, y - 5.5, 11.3, 11, "#f5c53a", 1.6, "#ae741c", 0.45)
+            rect(x - 2, y - 2, 4, 4, "#946021")
+            rect(x - 1.6, y - 1.7, 3, 3, "#fff3ab")
+            text(x, y + 17, name, 5.35, angle=-90)
+        if group and group != "ADC":
+            text(mid, 584.5, group, 5.2, bold=True)
+    for x, y in [(282, 732), (541, 681)]:
+        rect(x, y, 37, 47, "#084096", 1.5)
+        rect(x + 1, y + 1, 35, 44, "#126cbd", 1)
+        for j in range(2):
+            v = y + 11.5 + j * 23
+            u = x + (24 if x > 500 else 13)
+            rect(x + 1, v - 10.5, 35, 21, "#2088d4", 1)
+            dot(u, v, 8.6, "#074584")
+            dot(u, v, 6.9, TIN, "#728699", 0.7)
+            rotate(u, v, 28 - 48 * j)
+            line(u - 5, v, u + 5, v, "#425669", 2)
+            line(u, v - 4, u, v + 4, "#425669", 1.8)
+            end()
+            sign = ("-", "+")[j]
+            text(x - 6 if x > 500 else x + 42, v, sign, 9, bold=True)
+            if x > 500:
+                pins["MD.VIN" + sign] = (578, v)
+    text(301, 725, "VOUT", 5.8)
+    text(557, 734, "VIN", 5.8)
+    # Barrel jack and slide switch.
+    rect(511, 739, 72, 42, "#10151d", 2, "#64707a", 0.8)
+    rect(515, 742, 65, 34, "#191e24", 4)
+    rect(518, 745, 58, 6, "#2a3036", 3)
+    rect(570, 738, 13, 44, "#12171c", 1)
+    for v in (624, 645, 666):
+        pad(521, v, 6)
+        line(521, v, 551, v, TIN, 3)
+    rect(541, 615, 28, 60, DARK, 1)
+    rect(545, 615, 24, 59, "#d8d9d3", 2)
+    for v in (619, 655):
+        rect(551, v, 10, 15, DARK, 1)
+    rect(557, 639, 35, 14, "#121820", 1)
+    for x in (577, 582, 587):
+        line(x, 640, x, 651, "#41464e", 1)
     for j in range(6):
-        rect(sx_ + 16 + j * 22, DY + DH - 4, 10, 18, "#d9d9d2")
-    text(sx_ + 75, DY + DH - 30, lab, 10, "#cfcfcf", "bold")
-    sockets[lab] = (sx_ + 75, DY + DH + 26)
-caption(DX + DW / 2, DY + DH + 120, "XTARK MD220A driver / power board", "TB6612FNG, 5 V and 3.3 V outputs", COL["motor"])
+        y = 646 + j * P
+        text(317, y, "5V" if j < 3 else "3V3", 5.5)
+        for i in range(2):
+            x = 290 + i * P
+            rect(x - 5.5, y - 5.5, 11, 11, "#181922" if not i else "#d62727", 1, "#972631", 0.8)
+            rect(x - 1.8, y - 1.8, 3.6, 3.6, GOLD, 0.4)
+    text(296, 634, "G   V", 6)
+    text(367, 644, "TB6612FNG", 9, bold=True)
+    line(335, 651, 398, 651, SILK, 0.7)
+    text(367, 658, "TK-MD220A-V1.0", 7.1, bold=True)
+    for a in (0, 120, 240):
+        rotate(353, 685, a)
+        path("M353 685 l-9 -5 v10 l9 5 Z", "#202631", 0.5, SILK)
+        end()
+    chip(462, 696, 21, 14, 4, 90)
+    rect(445, 646, 35, 33, "#838789", 2, "#c3c7c8", 1)
+    rect(448, 647, 29, 30, "#aba8a0", 1)
+    text(462, 663, "100", 11, "#515357", True)
+    smd(394, 674, 33, 16, "#13171c")
+    smd(492, 664, 28, 10, "#11171c", 90)
+    for x in (420, 433):
+        smd(x, 652, 19, 8, angle=90)
+    for i in range(4):
+        smd(435, 681 + 7 * i, 10, 4, DARK if i > 1 else "#c9a57a")
+        smd(379 + 13 * i, 695, 13, 4, DARK, 90)
+    smd(493, 696, 18, 6)
+    text(426, 720, "MOTOR DRIVER", 14.8, bold=True)
+    text(501, 723, "V1.0", 6.6, bold=True)
+    chip(424, 749, 36, 30, 12)
+    for x in (365, 478):
+        rect(x - 20, 729, 40, 40, "#11151c", 3, "#b8bfc4", 0.8)
+        dot(x, 750, 19.7, "#959ca3")
+        dot(x, 748, 18.8, "#e2e3df")
+        path(f"M{x - 17} 741 C{x - 12} 726 {x + 12} 726 {x + 17} 741 Z", "none", 0, "#555c62")
+        text(x, 747, "220", 7.8, DARK, True)
+        text(x, 756, "25V", 7.8, DARK, True)
+    for i, side in enumerate("AB", 1):
+        cx = 430 + (i - 1.5) * 114
+        names = f"{side}O1 5V E{i}B E{i}A GND {side}O2"
+        socket(side, names, cx, 834)
+        for j, name in enumerate(names.split()):
+            x = pins[side + "." + name][0]
+            pad(x, 805)
+            text(x, 792, name, 5.5, angle=-90)
+        text(cx, 777, "MOTOR-" + side, 6, bold=True)
 
 
-# ============================================================================ motors with encoders
-def motor(x, y, flip=False):
-    s = -1 if flip else 1
-    gx_ = x if not flip else x - 170
-    rect(gx_, y, 170, 66, "#f2c230", "#c79a12", 1.5, rx=6)                             # TT gearbox
-    rect(gx_ + 64, y + 14, 42, 38, "#e0ae1c", rx=4)
-    can_x = gx_ + 170 if not flip else gx_ - 74
-    rect(can_x, y + 8, 74, 50, "#c3c8ce", "#8a9098", 1.5, rx=8)                        # motor can
-    enc_x = can_x + 74 if not flip else can_x - 20
-    rect(enc_x, y - 2, 20, 70, "#1e8a4c", "#14693a", 1, rx=3)                          # encoder board
-    wx = gx_ + 40
-    circle(wx, y + 108, 40, "#222", "#000", 2); circle(wx, y + 108, 20, "#f2c230")     # wheel below
-    rect(wx - 3, y + 66, 6, 22, "#f6f6f6")
-    return (enc_x + 10, y - 2)
+def battery():
+    shadow(680, 460, 132, 60, 9)
+    rect(680, 460, 132, 60, "#a32439", 8)
+    for y in (460, 489):
+        rect(681, y, 130, 29, "#cb3946", 8)
+        rect(688, y + 3, 117, 3, "#e9666e", 1.5)
+    for x in (690, 783):
+        rect(x, 460, 18, 59, "#2a3342", 4)
+        rect(x + 2, 463, 14, 3, "#4b5665", 1)
+    for sign, y in [("-", 479), ("+", 500)]:
+        pins["Pack." + sign] = (680, y)
+    rect(705, 474, 81, 31, "#ae2738", 3)
+    text(745, 489, "7.4 V", 17, "#ffffff", True)
 
 
-MY = DY + DH + 72
-ma = motor(310, MY, flip=False)
-mb = motor(1190, MY, flip=True)
-for (sock, enc), dxs in (((sockets["MOTOR-A"], ma), -1), ((sockets["MOTOR-B"], mb), 1)):
-    for j, c in enumerate(["#d63a3a", "#222", "#f1c40f", "#2e9e5b", "#2f7fd1", "#eeeeee"]):
-        o = (j - 2.5) * 4
-        path(f"M {sock[0] + o:.1f} {sock[1]:.1f} C {sock[0] + o:.1f} {sock[1] + 30:.1f} "
-             f"{enc[0] + o:.1f} {enc[1] - 30:.1f} {enc[0] + o:.1f} {enc[1]:.1f}", c, 2.2)
-text(310 + 132, MY + 178, "motor A (MC130, 13-line encoder)", 12.5, "#555")
-text(1190 - 132, MY + 178, "motor B", 12.5, "#555")
+def motor(side, x):
+    direction = -1 if side == "A" else 1
+    wheel = x + direction * 121
+    cy = 680
+    shadow(wheel - 54, cy - 33 * MM, 108, 66 * MM, 23)
+    rect(wheel - 54, cy - 33 * MM, 108, 66 * MM, "#161b21", 24)
+    for w, color in [(96, "#252b31"), (76, "#11161c"), (65, "#282d33")]:
+        rect(wheel - w / 2, 533, w, 294, color, 18)
+    for sign in (-1, 1):
+        for j in range(17):
+            t = (j - 8) / 9
+            v = cy + 139 * (1.38 * t - 0.38 * t**3)
+            h = 15 * (1 - 0.72 * t * t)
+            u = wheel + sign * (50 - 6 * t**6)
+            path(
+                f"M{u} {v - h * 0.5} l{-sign * 12} 0 l{-sign * 9} {h * 0.4} h{-sign * 18} v{h * 0.72} h{sign * 20} l{sign * 9} {-h * 0.4} h{sign * 10} Z",
+                "#12171d",
+                1.6,
+                "#343a41",
+            )
+            path(
+                f"M{u - sign * 2} {v - h * 0.5 + 1.3} h{-sign * 10} l{-sign * 9} {h * 0.4} h{-sign * 17}",
+                "#545b61",
+                1,
+            )
+            line(u - sign * 4, v - h * 0.42, u - sign * 4, v + h * 0.1, "#282f36", 1.4)
+    rect(wheel - 6, 535, 12, 290, "#151a20", 6)
+    for j in range(22):
+        rect(wheel - 4, 543 + j * 12.7, 8, 9, "#30363d", 1)
+    # Hub and axle.
+    rect(x - 72 if direction < 0 else x - 56, cy - 10, 128, 20, "#e4a532", 3)
+    rect(x - 72 if direction < 0 else x - 56, cy - 7, 128, 4, "#ffdf63", 2)
+    rect(x + direction * 63 - 5, cy - 22, 10, 44, "#efae18", 3)
+    shadow(x - 49.5, 618, 22 * MM, 70 * MM, 11)
+    rect(x - 42, 792, 84, 125, "#707d8a", 10)
+    for dx, w, c in [
+        (-40, 77, "#a5b0bb"),
+        (-35, 65, "#c7cfd2"),
+        (-28, 32, "#dee4e5"),
+        (-22, 10, "#f9fbfa"),
+        (17, 14, "#b5bec4"),
+    ]:
+        rect(x + dx, 797, w, 112, c, 4)
+    for dx in (-20, 20):
+        rect(x + dx - 4, 863, 8, 24, "#6d7880", 4, SILK, 0.9)
+        rect(x + dx - 3, 864, 6, 21, "#232e34", 3)
+    rect(x - 45, 847, 90, 9, "#a9b3b8", 1, "#737e86", 0.9)
+    line(x - 34, 849, x + 19, 849, "#fff", 1.6)
+    rect(x - 49.5, 618, 99, 190, "#cf8412", 13)
+    rect(x - 49, 618, 97, 186, "#ffbf16", 13)
+    rect(x - 45, 620, 88, 179, "#ffcf26", 11)
+    path(f"M{x - 43} 757 V635 Q{x - 43} 623 {x - 30} 623 H{x + 29}", "#ffe977", 3)
+    for y in (637, 770):
+        for u in (x - 33, x + 33):
+            dot(u, y, 8.6, "#ffe575")
+            dot(u, y, 7.6, "#d18b14")
+            dot(u, y, 5.7, "#626166" if y == 637 else "#926325")
+            if y == 637:
+                dot(u, y, 4.9, "#b6b6a5")
+                line(u - 3, y, u + 3, y, DARK, 1.5)
+                line(u, y - 3, u, y + 3, DARK, 1.5)
+    for dx in (-39, 39):
+        line(x + dx, 652, x + dx, 699, "#f2b711", 1.5)
+        line(x + dx - 1, 652, x + dx - 1, 699, "#ffdb44", 1)
+    dot(x, cy, 30, "#f1af12", "#ffec85", 2)
+    dot(x, cy, 26, "#ffce24")
+    path(f"M{x - 24} 677 Q{x - 21} 659 {x - 4} 656", "#ffe66a", 1.7)
+    path(f"M{x + 24} 684 Q{x + 21} 701 {x + 4} 704", "#eeb11b", 1.7)
+    dot(x, cy, 10, "#eaa11b", "#ffed88", 1.5)
+    dot(x, cy, 6, "#bb8635")
+    dot(x - 1, cy - 1, 4.5, "#e7c577")
+    for dx in (-32, 32):
+        rect(x + dx - 4, 712, 8, 40, "#e5a116", 3)
+        rect(x + dx - 2, 713, 4, 38, "#ffdf51", 1)
+    rect(x - 12, 732, 24, 12, "#ecaa15", 2, "#ffea88", 1)
+    rect(x - 6, 734, 12, 8, "#96601e", 1)
+    rect(x - 46, 785, 92, 9, "#e89a13", 2)
+    line(x - 43, 786, x + 42, 786, "#fff19b", 1.6)
+    pcb(x - 48, 899, 96, 34, "#117350", 3)
+    for dx in (-39, 39):
+        pad(x + dx, 906, 4.4)
+    for dx in (-23, 23):
+        smd(x + dx, 905, 9, 4)
+    chip(x, 905, 12, 6, 3)
+    socket("M" + side, "M- GND A B 5V M+", x, 936)
 
-# ============================================================================ wires
-for name, bp, ymid in (("SCL", "B10", 330), ("SDA", "B11", 345), ("INT", "A5", 360)):      # IMU
-    p0, p1 = gy_pins[name], top_pins[bp]
-    wire([p0, (p0[0], ymid), (p1[0], ymid), p1], COL["imu"]); mark(p1, COL["imu"])
-tag(330, 300, "I²C + INT", COL["imu"])
-for name, bp, ymid in (("TXD", "A3", 300), ("RXD", "A2", 285)):                           # Bluetooth
-    p0, p1 = bt_pins[name], top_pins[bp]
-    wire([p0, (p0[0], ymid), (p1[0], ymid), p1], COL["bt"]); mark(p1, COL["bt"])
-tag(880, 284, "USART2", COL["bt"])
-p0, p1 = sr_pins["Trig"], top_pins["B0"]                                                  # ultrasonic
-wire([p0, (p0[0], 380), (p1[0], 380), p1], COL["sonar"]); mark(p1, COL["sonar"])
-p0, p1 = sr_pins["Echo"], bot_pins["A12"]
-wire([p0, (p0[0], 395), (1410, 395), (1410, 790), (p1[0], 790), p1], COL["sonar"]); mark(p1, COL["sonar"])
-tag(1330, 380, "trigger / echo", COL["sonar"])
-for name, bp, yy in (("SCL", "B8", 445), ("SDA", "B9", 430)):                             # OLED
-    p0, p1 = oled_pins[name], bot_pins[bp]
-    wire([p1, (p1[0], 760 if name == "SCL" else 770), (1445, 760 if name == "SCL" else 770), (1445, yy),
-          (p0[0], yy), p0], COL["oled"])
-    mark(p1, COL["oled"])
-tag(1500, 760, "I²C", COL["oled"])
-# motor control from the bottom row down to the DRIVER pins
-ctrl = [("PWMA", "A8"), ("AIN2", "B13"), ("AIN1", "B12"), ("STBY", None), ("BIN1", "B14"), ("BIN2", "B15"),
-        ("PWMB", "A11")]
-lanes = {"AIN1": 770, "AIN2": 780, "BIN1": 790, "BIN2": 800, "PWMA": 810, "PWMB": 820}
-for name, bp in ctrl:
-    if bp is None:
-        continue
-    p0, p1 = md_pins[name], bot_pins[bp]
-    wire([p1, (p1[0], lanes[name]), (p0[0], lanes[name]), p0], COL["motor"]); mark(p1, COL["motor"])
-p0, p1 = md_pins["STBY"], top_pins["A4"]                                                  # STBY from the top row
-wire([p1, (p1[0], 405), (530, 405), (530, 840), (p0[0], 840), p0], COL["motor"], 2.6); mark(p1, COL["motor"])
-tag(668, 748, "PWM 20 kHz + direction", COL["motor"])
-for name, bp, lane in (("E1B", "B3", 845), ("E1A", "A15", 835), ("E2B", "B5", 825), ("E2A", "B4", 815)):
-    p0, p1 = md_pins[name], bot_pins[bp]
-    wire([p1, (p1[0], lane), (p0[0], lane), p0], COL["enc"]); mark(p1, COL["enc"])
-tag(952, 748, "encoders (5 V, A/B)", COL["enc"])
-# power: 5V and GND from the driver board to the Blue Pill
-p0, p1 = md_pins["5V"], bot_pins["5V"]
-wire([p0, (p0[0], 892), (p1[0], 892), p1], COL["v5"], 3.6); mark(p1, COL["v5"])
-p0, p1 = md_pins["GND"], bot_pins["G"]
-wire([p0, (p0[0], 902), (p1[0], 902), p1], COL["gnd"], 3.6); mark(p1, COL["gnd"])
-tag(1182, 800, "5 V + GND", COL["v5"])
 
-svg = (f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}">'
-       f'<rect width="{W}" height="{H}" fill="#ffffff"/>' + "".join(e) + "</svg>")
-doc = fitz.open(stream=svg.encode("utf-8"), filetype="svg")
-pix = doc[0].get_pixmap(matrix=fitz.Matrix(1.5, 1.5))
-pix.save(str(OUT))
-print(OUT, pix.width, "x", pix.height)
+# Each row runs from the named peripheral to the controller.
+GROUPS = [
+    ("IMU", BLUE, "SCL:B10 SDA:B11 INT:A5"),
+    ("US", TEAL, "Trig:B0 Echo:A12"),
+    ("BT", VIOLET, "TXD:A3 RXD:A2"),
+    ("OLED", OLED, "GND:B6 VCC:B7 SCL:B8 SDA:B9"),
+    ("MD", AMBER, "PWMA:A8 AIN1:B12 AIN2:B13 BIN1:B14 BIN2:B15 PWMB:A11 STBY:A4"),
+    ("MD", GREEN, "E1A:A15 E1B:B3 E2A:B4 E2B:B5"),
+    ("MD", RED, "5V:5V"),
+    ("MD", BLACK, "GND:G"),
+]
+WIRES = {}
+for board, color, pairs in GROUPS:
+    for pair in pairs.split():
+        src, dst = pair.split(":")
+        WIRES[board + "." + src] = ("MCU." + dst, {"VCC": RED, "GND": BLACK}.get(src, color))
+for i, side in enumerate("AB", 1):
+    for src, dst, color in [
+        (side + "O1", "M+", AMBER),
+        ("5V", "5V", RED),
+        (f"E{i}B", "B", GREEN),
+        (f"E{i}A", "A", GREEN),
+        ("GND", "GND", BLACK),
+        (side + "O2", "M-", AMBER),
+    ]:
+        WIRES[side + "." + src] = ("M" + side + "." + dst, color)
+for sign, color in [("-", BLACK), ("+", RED)]:
+    WIRES["Pack." + sign] = ("MD.VIN" + sign, color)
+
+
+def wire(src, controls):
+    dst, color = WIRES[src]
+    start, finish = pins[src], pins[dst]
+    segments = [start, *controls, finish]
+    assert len(segments) % 3 == 1
+    routes[src] = segments
+    add(f'<g id="wire-{src}" data-to="{dst}">')
+    d = f"M{start[0]:.4f} {start[1]:.4f} C" + " ".join(f"{x:.4f} {y:.4f}" for x, y in segments[1:])
+    path(d, PAPER, 7.3)
+    path(d, "#172b3d", 4.75)
+    path(d, color, 3.75)
+    add('<g transform="translate(-.55 -.65)">')
+    path(d, "#ffffff", 0.9, alpha=0.38)
+    end()
+    end()
+
+
+def wiring():
+    # Keep PWMA continuous over the four direction wires.
+    for src in sorted(WIRES, key=lambda pin: pin == "MD.PWMA"):
+        dst, color = WIRES[src]
+        x, y = pins[src]
+        u, v = pins[dst]
+        board, name = src.split(".")
+        if src == "IMU.INT":
+            wire(src, [(x, 223), (u, 199)])
+        elif board == "IMU":
+            bend = {"SCL": 89, "SDA": 75}[name]
+            wire(src, [(x, y + bend), (u, v - 50)])
+        elif board == "US":
+            if name == "Echo":
+                wire(
+                    src,
+                    [
+                        (x, 202),
+                        (407.5, 201),
+                        (407.5, 254),
+                        (407.5, 272),
+                        (392, 271),
+                        (392, 285),
+                        (392, 310),
+                        (u, 300),
+                    ],
+                )
+            else:
+                wire(src, [(x, 187), (u - 4, 191), (u - 4, 221), (u - 4, 240), (u, 239)])
+        elif board == "BT":
+            offset = 11 if name == "RXD" else 0
+            wire(
+                src,
+                [
+                    (x - 56, y),
+                    (603 + offset, 116 + offset),
+                    (594 + offset, 144 + offset),
+                    (585 + offset, 172 + offset),
+                    (578 + offset, 199 + offset),
+                    (543 + offset, 204 + offset),
+                    (508 + offset, 209 + offset),
+                    (u, 204 + offset),
+                ],
+            )
+        elif board == "OLED":
+            wire(src, [(x, y - 20), (u, v + 20)])
+        elif board == "MD":
+            if color == GREEN:
+                lane = 384 + ((u - 430) / P + 0.5) * 9
+                wire(src, [(x, 536), (lane, 538), (lane, 457), (lane, 367), (u, 387)])
+            elif color in (RED, BLACK):
+                lane = 571 if color == BLACK else 561
+                wire(src, [(x, 537), (lane, 572), (lane, 482), (lane, 344), (u, 375)])
+            elif name == "PWMA":
+                wire(
+                    src,
+                    [(x, 509), (297, 521), (297, 478), (297, 436), (u, 481), (u, 420), (u, 386), (u, 357)],
+                )
+            elif name == "AIN2":
+                wire(src, [(x, 509), (322, 521), (322, 478), (322, 403), (u, 398)])
+            elif name == "AIN1":
+                wire(src, [(x, 511), (311, 523), (311, 478), (311, 403), (u, 398)])
+            elif name == "STBY":
+                wire(
+                    src,
+                    [
+                        (x, 504),
+                        (356, 493),
+                        (356, 412),
+                        (356, 356),
+                        (441.4, 388),
+                        (441.4, 339),
+                        (441.4, 307),
+                        (u, 312),
+                    ],
+                )
+            else:
+                lane = {"BIN1": 333, "BIN2": 344, "PWMB": 371}[name]
+                wire(src, [(x, 526), (lane, 546), (lane, 453), (lane, 377), (u, 377)])
+        elif board == "Pack":
+            lane = 596 if color == BLACK else 605
+            wire(src, [(lane, y), (lane, 534), (lane, 590), (lane, 655), (lane, v)])
+        else:
+            # Concentric cable bends keep the pin order through the U-turn.
+            mid = (x + u) / 2 - (10 if board == "A" else -10)
+            sign = 1 if x > u else -1
+            radius = 67 + (abs(x - u) - 173) * 0.34
+            right, left = mid + sign * radius, mid - sign * radius
+            y0 = 975
+            wire(
+                src,
+                [
+                    (x, 875),
+                    (right, 871),
+                    (right, 915),
+                    (right, 936),
+                    (right, 944),
+                    (right, y0),
+                    (right, y0 + 0.5523 * radius),
+                    (mid + sign * 0.5523 * radius, y0 + radius),
+                    (mid, y0 + radius),
+                    (mid - sign * 0.5523 * radius, y0 + radius),
+                    (left, y0 + 0.5523 * radius),
+                    (left, y0),
+                    (left, 955),
+                    (u, 956),
+                ],
+            )
+    for src, (dst, color) in WIRES.items():
+        for pin in (src, dst):
+            x, y = pins[pin]
+            dot(x, y, 3.05, color, "#172b3d", 0.85)
+            dot(x - 0.5, y - 0.65, 1.1, "#ffffff")
+
+
+def pill(x, y, value, color):
+    w = fonts[1].text_length(value, 16) + 24
+    rect(x - w / 2, y - 14, w, 28, color, 14, alpha=0.12)
+    text(x, y, value, 16, INK, True)
+    labels[-1] = (x - w / 2, y - 14, x + w / 2, y + 14, value)
+
+
+def pair(x, y, pin):
+    dst, color = WIRES[pin]
+    a, b = pin.split(".")[1], dst.split(".")[1]
+    text(x - 19 - fonts[0].text_length(a, 16) / 2, y, a, 16, MUTED)
+    line(x - 11, y, x + 11, y, color, 3)
+    labels.append((x - 11, y - 2, x + 11, y + 2, pin))
+    text(x + 19 + fonts[1].text_length(b, 16) / 2, y, b, 16, INK, True)
+
+
+def captions():
+    for x, name, supply in [(126, "MPU-6050", "3.3 V"), (398, "HC-SR04", "5 V"), (709, "HC-05", "5 V")]:
+        text(x, 33, name, 20, INK, True)
+        pill(x + 87, 33, supply, RED)
+    for i, name in enumerate(["SCL", "SDA", "INT"]):
+        pair(91, 78 + 24 * i, "IMU." + name)
+    pill(92, 170, "I²C + INT", BLUE)
+    pill(345, 171, "Trig / Echo", TEAL)
+    pair(493, 168, "US.Trig")
+    pair(493, 191, "US.Echo")
+    pill(663, 178, "UART 9600", VIOLET)
+    pair(775, 165, "BT.TXD")
+    pair(775, 190, "BT.RXD")
+    text(151, 253, "Blue Pill", 26, INK, True)
+    text(151, 280, "STM32F103C8T6", 17, MUTED)
+    pill(99, 327, "PWM 20 kHz · DIR", AMBER)
+    for i, name in enumerate(["PWMA", "AIN1", "AIN2", "PWMB", "BIN1", "BIN2", "STBY"]):
+        pair(100, 363 + i * 23, "MD." + name)
+    pill(235, 327, "Enc. · 5 V", GREEN)
+    for i, name in enumerate(["E1A", "E1B", "E2A", "E2B"]):
+        pair(235, 363 + i * 23, "MD." + name)
+    text(695, 269, "SSD1306 OLED", 20, INK, True)
+    pill(696, 306, "I²C · GPIO power", OLED)
+    for i, name in enumerate(["GND", "VCC", "SCL", "SDA"]):
+        pair(698, 340 + i * 22, "OLED." + name)
+    pill(234, 468, "5 V · GND", RED)
+    pair(235, 502, "MD.5V")
+    pair(235, 525, "MD.GND")
+    text(748, 438, "2S Li-ion", 18, INK, True)
+    pill(662, 558, "VIN", RED)
+    for v, sign in [(475, "-"), (502, "+")]:
+        text(699, v, sign, 18, SILK, True)
+    text(430, 912, "XTARK", 17, MUTED, True)
+    text(430, 936, "MD220A", 20, INK, True)
+    for x, side in [(92, "A"), (768, "B")]:
+        text(x, 869, "MC130 " + side, 19, INK, True)
+        text(x, 895, "1:48", 16, MUTED)
+    for x, side in [(100, "A"), (760, "B")]:
+        pill(x, 1039, "Motor + encoder", GREEN)
+        for dx, pin in zip((-70, -35, -4, 17, 41, 70), ("M-", "GND", "A", "B", "5V", "M+")):
+            text(x + dx, 996, pin, 16, MUTED)
+            color = next(c for dst, c in WIRES.values() if dst == "M" + side + "." + pin)
+            line(x + dx - 6, 1011, x + dx + 6, 1011, color, 3)
+
+
+def check():
+    assert len(routes) == len(WIRES) == 38
+    for src, (dst, _) in WIRES.items():
+        assert routes[src][0] == pins[src] and routes[src][-1] == pins[dst], (src, dst)
+    for i, (x, y, u, v, name) in enumerate(labels):
+        assert 0 < x < u < W and 0 < y < v < H, name
+        for left, t, r, b, other in labels[:i]:
+            assert x >= r or u <= left or y >= b or v <= t, (name, other)
+    for src, points in routes.items():
+        for i in range(0, len(points) - 1, 3):
+            for step in range(101):
+                t = step / 100
+                a = 1 - t
+                weights = (a**3, 3 * a * a * t, 3 * a * t * t, t**3)
+                x, y = [sum(w * z for w, z in zip(weights, axis)) for axis in zip(*points[i : i + 4])]
+                for left, top, r, b, name in labels:
+                    assert not (left - 3 < x < r + 3 and top - 3 < y < b + 3), (src, name)
+    print(f"Endpoint check: {len(routes)} connections, {2 * len(routes)} endpoints matched.")
+    print("Label check: all labels in bounds, clear of each other and sampled wires.")
+
+
+def main():
+    add(f'<svg xmlns="http://www.w3.org/2000/svg" width="{2 * W}" height="{2 * H}" viewBox="0 0 {W} {H}">')
+    rect(0, 0, W, H, "#e7edf2")
+    rect(1, 1, W - 2, H - 2, PAPER, 22)
+    imu()
+    sonar()
+    bluetooth()
+    blue_pill()
+    oled()
+    driver()
+    motor("A", 200)
+    motor("B", 660)
+    battery()
+    wiring()
+    captions()
+    check()
+    add("</svg>")
+    data = "\n".join(svg)
+    OUT.with_suffix(".svg").write_text(data, encoding="utf-8")
+    with pymupdf.open(stream=data.encode(), filetype="svg") as doc:
+        pix = doc[0].get_pixmap(matrix=pymupdf.Matrix(2, 2), alpha=False)
+    im = Image.frombytes("RGB", (pix.width, pix.height), pix.samples)
+    im = im.resize((2 * W, 2 * H), Image.Resampling.LANCZOS)
+    im.save(OUT.with_suffix(".png"))
+    DRAFT.mkdir(exist_ok=True)
+    im.resize((W, H), Image.Resampling.LANCZOS).save(DRAFT / "preview_860.png")
+
+
+if __name__ == "__main__":
+    main()

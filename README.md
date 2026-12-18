@@ -18,7 +18,7 @@ I built this on a TARKBOT R3T chassis, moved it onto an STM32F103 "Blue Pill" wi
 
 <p align="center"><img src="STM32/images/wiring_boards.png" width="860" alt="Wiring of the STM32 build: a Blue Pill connected to the XTARK MD220A TB6612 driver board, two encoder motors, an MPU-6050, an HC-05, an HC-SR04 and an OLED"></p>
 
-<sub>How it's wired. The XTARK MD220A board takes the battery and powers everything: 5 V to the Blue Pill, the HC-05 and the HC-SR04, 3.3 V to the IMU. Power wires to the modules are left out.</sub>
+<sub>How it's wired, drawn to scale. The XTARK MD220A board takes the battery and powers everything; the badges show which rail each module uses, and those power wires are left out. The OLED plugs in next to the Blue Pill on B6 to B9.</sub>
 
 ## Timing, measured on the cart
 

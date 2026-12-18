@@ -41,3 +41,6 @@ desktop.ini
 
 # Python
 __pycache__/
+
+# Scratch previews written by tools/gen_board_wiring.py
+tools/diagram_drafts/
