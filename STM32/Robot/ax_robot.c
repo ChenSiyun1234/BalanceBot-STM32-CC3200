@@ -86,7 +86,9 @@ int16_t  ax_turn_kd = 5000;
  * erase run with interrupts disabled (the balance ISR pauses for ~tens of
  * ms). Do 'W'/'Z' while HOLDING the cart - it will twitch briefly during the write.
  * =========================================================================== */
+#ifndef CFG_ADDR
 #define CFG_ADDR        ((uint32_t)0x0800FC00)
+#endif
 #define CFG_MAGIC       ((uint16_t)0xB6C9)   /* configs saved after the 200 Hz time-base fix */
 #define CFG_MAGIC_V1    ((uint16_t)0xB6C8)   /* older configs: vKp was in the old units (2x) */
 

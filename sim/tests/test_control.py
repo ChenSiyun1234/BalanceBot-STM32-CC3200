@@ -1,0 +1,69 @@
+import ctypes as C
+import math
+
+import numpy as np
+import pytest
+
+from balancesim.sim import BUILD, DT, EXT, State, run
+
+
+def test_forward_encoder_round_trip():
+    # A fixed shaft speed independent of the feedback command.
+    w = 10*2*math.pi/(2496*DT)
+    x = run("motor", dict(efficiency=0, viscous=0, coulomb=0, breakaway=0),
+            initial=State(omega=w), steps=50)[1:]
+    assert np.all(x["enc_a"] == -10) and np.all(x["enc_b"] == 10)
+    for side in ("left", "right"):
+        np.testing.assert_allclose(x[side], -w*0.033, rtol=3e-6)
+
+
+def test_hold_delay_and_reset():
+    p = dict(tilt_noise=0.015, gyro_noise=0.2)
+    x = run("prbs", p)
+    np.testing.assert_array_equal(x, run("prbs", p))
+    np.testing.assert_array_equal(x["flags"] & 1, 1-np.arange(len(x)) % 2)
+    for key in ("tilt", "gyro"):
+        np.testing.assert_array_equal(x[key][1::2], x[key][::2])
+    assert np.all(x["flags"][:2000] & 4 == 0)
+    assert np.all(x["flags"][2000:] & 4)
+    assert run("prbs")[2000]["pwm_l"] == -250
+    motor = run("motor")
+    assert np.all(motor["flags"][600:] & 8)
+    assert motor[600]["pwm_l"] == 300 and motor[800]["pwm_l"] == -300
+    faster = run("motor", dict(fresh_delay=0, held_delay=0))
+    assert faster[601]["omega"] > motor[601]["omega"]
+    assert faster[602]["phi"] > motor[602]["phi"]
+
+
+def test_balance_and_motor_sign():
+    rest = run(initial=State(theta=math.radians(1)), steps=4000)
+    assert np.max(abs(rest["tilt"])) < 500
+    x = run("push")
+    assert np.all(x["flags"] & 2)
+    assert 4 < np.max(abs(x["tilt"]))/100 < 20
+    assert np.max(abs(x["tilt"][-200:])) < 250
+    assert np.max(abs(x["left"][-200:])) < 0.15
+    wrong = run("push", polarity=-1)
+    assert np.any(abs(wrong["theta"]) > math.pi/4)
+    assert np.any((wrong["flags"] & 2) == 0)
+
+
+@pytest.mark.parametrize("angle", [-46, 46])
+def test_fall_cut_on_next_step(angle):
+    x = run(initial=State(theta=math.radians(angle)), steps=4)
+    assert x[0]["pwm_l"] != 0
+    assert np.all((x["flags"][1:] & 2) == 0)
+    for key in ("pwm_l", "pwm_r"):
+        assert np.all(x[key][1:] == 0)
+
+
+def test_saved_units():
+    # Release the test's module reference before the next simulated power cycle.
+    import _ctypes
+    import os
+    module = C.CDLL(str(BUILD / ("normal" + EXT)))
+    try:
+        assert module.load_settings(0xB6C8, 4600) == 2300
+        assert module.load_settings(0xB6C9, 4600) == 4600
+    finally:
+        (_ctypes.FreeLibrary if os.name == "nt" else _ctypes.dlclose)(module._handle)

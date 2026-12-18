@@ -1,0 +1,11 @@
+{
+  "efficiency": 0.78,
+  "viscous": 0.00011,
+  "coulomb": 0.0016,
+  "breakaway": 0.0062,
+  "height": 0.066,
+  "inertia": 0.00112,
+  "encoder_noise": 0.35,
+  "tilt_noise": 0.02,
+  "gyro_noise": 0.3
+}
