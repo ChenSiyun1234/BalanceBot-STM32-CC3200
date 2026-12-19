@@ -21,6 +21,14 @@ Leave the J7 tails as they are: they stand 5 mm out of the front and make a row 
 the position, not my measurements.
 Keep every joint under the board shorter than 2 mm; the tallest part on the driver is 11 mm high and the gap is 15 mm.
 
+Parts as bought (`Bought as` in BOM.csv):
+
+- The sockets and pin headers come as 1x40 strips. Cut a socket through the hole next to the last one I need, then file the end flat:
+  J16 and J1 stand end to end with 1.5 mm between them.
+- J14 is two rows of six. Plug both into a socket so they stay parallel while soldering.
+- Both power LEDs are red. The one at the 3V3 label is D3, the one at 5V is D2.
+- The current shunts are 1 W parts. The driver peaks at 3.2 A, which is 0.26 W in 25 mΩ. Check the reading against a meter (step 5).
+
 The front of the board carries names only; the reference numbers used below are in the schematic and on the fabrication layer:
 
 | On the board | Reference | On the board | Reference |
