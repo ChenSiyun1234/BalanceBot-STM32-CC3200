@@ -35,9 +35,9 @@ DRIVER_PARTS = {
 PADS = {
     "J7": (HEADER_X1, HEADER_Y, 90),   # on the bottom side; E2A is the left pin of the driver seen from above
     "U1": (53.18, 48.82, 270),         # USB end to the right, SWD pins to the left
-    "J2": (34.23, 21.35, 90),          # HC-05 lying, opening to the left: STATE at the rear
-    "J4": (61.36, 21.08, 180),         # OLED upside down, opening to the front: GND on the right
-    "J1": (37.85, 27.29, 0),           # GY-521 parts up, body towards the right: VCC at the rear
+    "J2": (33.63, 21.35, 90),          # HC-05 lying, opening to the left: STATE at the rear
+    "J4": (61.06, 21.08, 180),         # OLED upside down, opening to the front: GND on the right
+    "J1": (37.55, 27.29, 0),           # GY-521 parts up, body towards the right: VCC at the rear
     "J5": (33.29, 28.2, 270),          # ICM42688 standing on angled pins, parts facing the rear, names the front: VCC on the right
     "J16": (57.3, 31.48, 180),            # W25Q64 parts up, body towards the right edge: DI at the front
     "J3": (7.19, 4.7, 90),             # HC-SR04 standing, transducers to the front: VCC on the left
@@ -49,21 +49,21 @@ BOXES = {
     "U1 rear row": (29.05, 48.82, 50.8, 2.54, 0, 8.5),
     "U1 front row": (29.05, 33.58, 50.8, 2.54, 0, 8.5),
     "SWD plug": (-4.45, 41.2, 14, 10.5, 12, 16),
-    "J1": (37.85, 18.4, 2.54, 20.32, 0, 8.5),
-    "GY-521": (44.35, 18.4, 16, 21, 11, 14.6),
+    "J1": (37.55, 18.4, 2.54, 20.32, 0, 8.5),
+    "GY-521": (44.05, 18.4, 16, 21, 11, 14.6),
     "J5": (24.4, 28.2, 20.32, 2.54, 0, 8.5),
     "ICM42688": (24.4, 26.8, 21.3, 5.34, 8.5, 23.2),   # 12.0 x 21.3 mm [seller]; standing: 1.3 header, pin, 1.3, 1.6 board, 1.2 joints
-    "J2 pads": (32.96, 15.0, 5.1, 15.24, 0, 5.2),
-    "J2 body": (25.9, 15.0, 8.6, 15.24, 0, 5.2),
-    "HC-05": (0.65, 15.0, 37.3, 16, 0.9, 8.5),         # lying, parts down, antenna 6 mm past the left edge; 2.3 mm of header before the socket [est]
+    "J2 pads": (32.36, 15.0, 5.1, 15.24, 0, 5.2),
+    "J2 body": (25.3, 15.0, 8.6, 15.24, 0, 5.2),
+    "HC-05": (0.35, 15.0, 36.7, 16, 0.9, 8.5),         # lying, parts down, antenna 6 mm past the left edge; 39 mm with the header [ruler]
     "J3": (11, 4.7, 10.16, 2.54, 0, 8.5),
     "HC-SR04": (11, 4.1, 45, 3.6, 8.6, 31),
     "HC-SR04 transducers": (11, -4.1, 43, 12.8, 10, 27),
     "HC-SR04 view": (11, -40, 43, 59, 10, 27),
-    "J4": (57.55, 15.4, 10.16, 13.9, 0, 5.2),
-    "OLED": (57.55, 4.5, 27.4, 2.9, 2, 29.5),          # ends 1.3 mm past the right edge of the board, still over the deck
-    "OLED header": (57.55, 7.2, 10.16, 2.5, 2.5, 5.1),
-    "OLED view": (57.55, -30, 22, 66, 19, 29),
+    "J4": (57.25, 15.4, 10.16, 13.9, 0, 5.2),
+    "OLED": (57.25, 4.5, 27.4, 2.9, 2, 29.5),          # ends 1 mm past the right edge of the board, still over the deck
+    "OLED header": (57.25, 7.2, 10.16, 2.5, 2.5, 5.1),
+    "OLED view": (57.25, -30, 22, 66, 19, 29),
     "W25Q64": (62.9, 37.83, 14.5, 16, 11, 14.6),
     "J16": (57.3, 37.83, 2.54, 15.24, 0, 8.5),
     "J14 TEST": (66.3, 14.6, 5.08, 15.24, 0, 18),
