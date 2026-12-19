@@ -19,8 +19,7 @@ PARTS = {
     "J2": ("HC-05", "mainboard:HC05_Socket_2x06_RightAngle", "C22373932", "mcu"),
     "J3": ("HC-SR04", S % 4, "C54876726", "mcu"),
     "J4": ("OLED", "mainboard:OLED_Socket_2x04_RightAngle", "C42163146", "mcu"),
-    "J5": ("LSM6DSO SPI", S % 6, "C40877", "mcu"),
-    "J6": ("LSM6DSO INT", S % 6, "C40877", "mcu"),
+    "J5": ("ICM42688", S % 8, "C54876730", "mcu"),
     "JP1": ("INT SEL", "Jumper:SolderJumper-3_P1.3mm_Bridged12_RoundedPad1.0x1.5mm", "", "mcu"),
     "R1": ("1k", R8, "C17513", "mcu"),
     "R2": ("10k", R8, "C17414", "mcu"),
@@ -57,11 +56,11 @@ PARTS = {
 }
 
 NETS = {
-    "GND": "U1.19 U1.39 U1.40 J1.2 J1.7 J2.4 J3.4 J4.1 J5.6 J7.6 C1.2 C2.2 C3.2 C4.2 C5.2 C6.2 "
+    "GND": "U1.19 U1.39 U1.40 J1.2 J1.7 J2.4 J3.4 J4.1 J5.2 J7.6 C1.2 C2.2 C3.2 C4.2 C5.2 C6.2 "
            "D2.1 D3.1 J16.3 U3.2 C8.2 R13.2 D4.3 J8.1 J8.4 J9.1 J9.4 J15.1 "
            "J14.2 J14.4 J14.6 J14.8 J14.10 J14.12 J14.14 J14.16",
     "+5V": "J7.7 D1.2 J2.5 J3.1 C1.1 C2.1 R6.1",
-    "+3V3": "J7.8 J1.1 J4.2 J5.5 R2.1 C3.1 C4.1 R7.1 J16.6 R8.1 U3.3 C8.1",
+    "+3V3": "J7.8 J1.1 J4.2 J5.1 R2.1 C3.1 C4.1 R7.1 J16.6 R8.1 U3.3 C8.1",
     "MCU_5V": "D1.1 U1.18 C6.1",
     "MCU_3V3": "U1.20 U1.38",
     "LED_5V": "R6.2 D2.2",
@@ -85,7 +84,7 @@ NETS = {
     "I2C_SDA": "U1.36 J1.4",
     "GY521_INT": "J1.8 JP1.1",
     "IMU_INT": "JP1.2 U1.13 J14.3",
-    "LSM_INT1": "J6.2 JP1.3",
+    "ICM_INT1": "J5.7 JP1.3",
     "BT_TX": "U1.27 R1.1",
     "BT_RXD": "R1.2 J2.2",
     "BT_TXD": "J2.3 U1.28",
@@ -93,13 +92,13 @@ NETS = {
     "US_ECHO": "J3.3 U1.9",
     "OLED_SCL": "U1.23 J4.3",
     "OLED_SDA": "U1.24 J4.4",
-    "IMU_CS": "U1.7 R2.2 J5.1 J14.13",
+    "IMU_CS": "U1.7 R2.2 J5.6 J14.13",
     # SPI1
     "SCK_MCU": "U1.30 R11.1",
     "MOSI_MCU": "U1.32 R12.1",
     "SPI_SCK": "R11.2 J16.2 J5.3 J14.5",
     "SPI_MOSI": "R12.2 J16.1 J5.4 J14.7",
-    "SPI_MISO": "U1.31 J16.4 J5.2 J14.9",
+    "SPI_MISO": "U1.31 J16.4 J5.5 J14.9",
     "FLASH_CS": "U1.22 R8.2 J16.5 J14.11",
     # CAN
     "CAN_TX": "U1.17 U3.1",
@@ -113,7 +112,7 @@ NETS = {
     "UART_TX": "U1.6 J15.2",
 }
 
-NC = "U1.21 U1.37 J1.5 J1.6 J2.1 J2.6 J6.1 J6.3 J6.4 J6.5 J6.6 J7.9 U3.5 J15.3".split()
+NC = "U1.21 U1.37 J1.5 J1.6 J2.1 J2.6 J5.8 J7.9 U3.5 J15.3".split()
 
 NETS = {k: set(v.split()) for k, v in NETS.items()}
 

@@ -36,7 +36,7 @@ PADS = {
     "J7": (HEADER_X1, HEADER_Y, 90),   # on the bottom side; E2A is the left pin of the driver seen from above
     "U1": (53.18, 48.82, 270),         # USB end to the right, SWD pins to the left
     "J1": (26.49, 28.2, 270),          # GY-521 parts up, body towards the front, as on the breadboard: VCC on the right
-    "J5": (49.29, 28.2, 270),          # ICM42688 beside it, body towards the front; pin order and size still to come
+    "J5": (31.11, 28.2, 90),           # ICM42688 parts down, names up, body towards the front: VCC on the left
     "J16": (57.3, 31.48, 180),            # W25Q64 parts up, body towards the right edge: DI at the front
     "J3": (7.19, 4.7, 90),             # HC-SR04 standing, transducers to the front: VCC on the left
 }
@@ -49,8 +49,8 @@ BOXES = {
     "SWD plug": (-4.45, 41.2, 14, 10.5, 12, 16),
     "J1": (17.6, 28.2, 20.32, 2.54, 0, 8.5),
     "GY-521": (17.6, 21.7, 21, 16, 11, 14.6),
-    "J5": (40.4, 28.2, 20.32, 2.54, 0, 8.5),
-    "ICM42688": (40.6, 19.7, 25, 20, 11, 15),          # a guess that leaves room; measure the module
+    "J5": (40.0, 28.2, 20.32, 2.54, 0, 8.5),
+    "ICM42688": (40.0, 23.6, 21.3, 12, 9.8, 12.6),     # 12.0 x 21.3 mm, pins 1.4 mm from the long edge [seller drawing]
     "J2 pads": (37.8, 15.15, 5.1, 15.24, 0, 5.2),
     "J2 body": (30.0, 15.15, 8.6, 15.24, 0, 5.2),
     "HC-05": (7.0, 15.15, 37.4, 16.5, 0.9, 8.5),

@@ -62,16 +62,23 @@ Solder one channel first (U4, R15, C9, R16, C10, J10, J11).
 
 ## Step 6: ICM-42688-P over SPI
 
-The socket waits for the pin order of my module (V1.2), so J5 and J6 in the schematic still show the part I planned before.
+J5 takes the 1x8 ICM42688 module. The pin order comes from the seller's drawings of board V1.1: VCC, GND, SCLK, MOSI, MISO, CS, INT1,
+INT2. Mine is marked V1.2, so do these two checks before plugging it in.
 
-1. Before plugging it in, check with a meter whether the module has its own regulator. The chip takes 1.71 V to 3.6 V, so never give it 5 V.
+- Read the names printed on the back of the module against the names at J5.
+- Look at which side the long pins are on. In the seller's pictures they are on the component side, so the module sits parts down
+  with the names facing up. With the pins on the other side its body points the other way and can hit its neighbour.
+
+1. J5 pin 1 gets 3.3 V, although the module is sold for 3.3 to 5 V. The module appears to have its own small regulator, but with 3.3 V
+   at the input no signal pin can rise above 3.3 V even if it does not. PB5 and the SPI pins of the Blue Pill do not accept 5 V.
+   The chip runs from 1.71 V to 3.6 V. Measure its supply on the module once; its inputs allow only 0.5 V more than that.
 2. The chip starts in SPI mode and 4-wire is the default. Use SPI mode 0 or 3, the same as the flash. Start at 1 MHz.
 3. Read WHO_AM_I at 0x75. It must return 0x47.
 4. Set INT1 to push-pull (INT_CONFIG, 0x14, bit 1) and clear INT_ASYNC_RESET (INT_CONFIG1, 0x64, bit 4). INT1 starts as open drain,
    active low, and there is no pull-up on this board. The datasheet says the second bit has to be cleared for INT1 to work properly.
 5. Once the driver works, cut the GY side of JP1 and bridge the other side with solder.
 
-Datasheet DS-000347 rev 1.8: supply p. 13, SPI timing p. 16, SPI modes p. 65, INT_CONFIG p. 66, INT_CONFIG1 p. 86, WHO_AM_I p. 89,
+Datasheet DS-000347 rev 1.8: supply p. 13, SPI timing p. 16, SPI modes p. 65, maximum input voltage p. 19, INT_CONFIG p. 66, INT_CONFIG1 p. 86, WHO_AM_I p. 89,
 start-up mode p. 58, 4-wire default p. 94.
 
 ## Firmware changes
