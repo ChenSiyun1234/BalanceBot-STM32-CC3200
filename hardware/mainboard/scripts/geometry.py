@@ -85,6 +85,22 @@ for name, (x, y, n) in XH.items():
 OFF_BOARD = {"OLED", "OLED view", "OLED header", "W25Q64", "SWD plug", "HC-SR04", "HC-SR04 transducers", "HC-SR04 view", "HC-05"}
 
 
+# Small parts go on the back, facing the driver 15 mm below. Nothing may sit under a standoff or the J7 socket.
+LOW_BOTTOM, HIGH_BOTTOM = 2.5, 6.0     # tallest part above one of DRIVER_PARTS, and anywhere else
+STANDOFF_R = 3.5
+
+
+def bottom_room(x0, y0, x1, y1):
+    """Tallest part allowed on the back inside this rectangle, 0 if none."""
+    def over(a, b, c, d):
+        return min(x1, c) - max(x0, a) > 0 and min(y1, d) - max(y0, b) > 0
+    if over(HEADER_X1 - 1.6, -1.6, HEADER_X1 + 39.7, 1.6):
+        return 0
+    if any(math.hypot(max(x0 - x, 0, x - x1), max(y0 - y, 0, y - y1)) < STANDOFF_R for x, y in HOLES.values()):
+        return 0
+    return LOW_BOTTOM if any(over(*p) for p in DRIVER_PARTS.values()) else HIGH_BOTTOM
+
+
 def edges(b):
     x, y, w, h = b[:4]
     return x - w / 2, y - h / 2, x + w / 2, y + h / 2
