@@ -17,6 +17,7 @@ Keep every joint under the board shorter than 2 mm; the tallest part on the driv
 
 The HC-05 lies flat, parts down, with its antenna over the left edge of the board. The display and the HC-SR04 stand up and face the
 front. The HC-05 and the display plug into the upper row of their two-row sockets; the lower row is not connected.
+The HC-SR04 covers the front left screw, so tighten that screw before plugging it in.
 The flash module sits in front of the Blue Pill's USB socket, so pull it out before plugging in a USB cable.
 
 ## Step 1: balance with the modules I already have
