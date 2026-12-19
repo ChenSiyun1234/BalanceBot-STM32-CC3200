@@ -12,7 +12,7 @@ import geometry as g
 
 sys.stdout.reconfigure(encoding="utf-8")
 board = k.LoadBoard(sys.argv[1])
-parts = {f.GetReference(): f for f in board.GetFootprints()}
+parts = {f.GetReference(): f for f in board.GetFootprints() if not f.GetReference().startswith("LOGO")}
 bad, note = [], []
 
 

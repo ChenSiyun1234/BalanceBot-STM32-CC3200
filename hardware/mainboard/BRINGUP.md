@@ -16,8 +16,21 @@ The small parts are on the back and everything that plugs in is on the front. So
 Four metal M3x15 standoffs on the driver's own holes. One M3x16 screw with a spring washer comes up through the lower deck and the
 driver into each standoff, one M3x6 screw goes in from above, so deck, driver and board are clamped together. The pins carry no load. Solder J7 and J18 last: plug the long-tail sockets onto the yellow and the red header of the driver, lower
 the board over the tails, tighten the screws in the loose holes, then solder. Cut the J18 tails to 2 mm to clear the USB plug.
-Leave the J7 tails as they are: they stand 5 mm out of the front and make a row of probe pins. That way the header sets the position, not my measurements.
+Leave the J7 tails as they are: they stand 5 mm out of the front and make a row of probe pins. Soldering them last lets the header set
+the position, not my measurements.
 Keep every joint under the board shorter than 2 mm; the tallest part on the driver is 11 mm high and the gap is 15 mm.
+
+The front of the board carries names only; the reference numbers used below are in the schematic and on the fabrication layer:
+
+| On the board | Reference | On the board | Reference |
+|---|---|---|---|
+| GY-521 | J1 | DRV A, MOT A | J10, J11 |
+| HC-05 | J2 | DRV B, MOT B | J12, J13 |
+| HC-SR04 | J3 | LOGIC TEST | J14 |
+| OLED | J4 | G TX | J15 |
+| ICM42688 | J5 | W25Q64 | J16 |
+| row E2A to PWMA | J7 | TEST | J17 |
+| CAN, front and rear one | J8, J9 | GY / ICM bridge, 120R jumper | JP1, JP2 |
 
 View Rev A from above with the HC-SR04 facing the front, at the bottom of the drawing.
 Tighten the front right screw before fitting the HC-05. Its existing angled pins plug into the single vertical row at J2.
@@ -92,7 +105,8 @@ start-up mode p. 58, 4-wire default p. 94.
 ## Where to measure what
 
 Read the top side with the sonar at the bottom. The J14 legend follows the two physical rows. The square pad at the
-lower left is PB4 (pin 1). J17 is a single row. Read the line marked 1 from left to right, then the line marked 6.
+lower left is PB4 (pin 1). J17 is the single row marked TEST. The lines over its pins split them into 3, 3 and 4, and the names stand at its right end in the same
+three groups, left to right: G IA IB, G SCL SDA, G CTX RST 3V3.
 G means ground. J17 pin 10 is the Blue Pill's 3V3 reference. J7 pin 8 is the driver's separate 3V3 rail.
 
 | Experiment | Labels on the board | Where |

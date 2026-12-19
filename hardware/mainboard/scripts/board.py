@@ -571,9 +571,9 @@ for ref,count in [('J4',4)]:
 
 # LEGEND
 
-def legend(text,x,y,angle=0,back=False,size=1,pen=.15):
+def legend(text,x,y,angle=0,back=False,size=.8,pen=.15):
     # Reference fields remain editable as such in the PCB editor.
-    if text in fps:
+    if text in fps and not back:
         o=fps[text].Reference()
         back=fps[text].GetLayer()==B
         o.SetVisible(True)
@@ -602,11 +602,11 @@ for fp in fps.values():
 
 
 def title(t,x,y,back=False,angle=0):
-    legend(t,x,y,angle,back,1.16,.18)
+    legend(t,x,y,angle,back,1)
 
 
 def label(t,x,y,angle=0,back=False):
-    legend(t,x,y,angle,back,1,.16)
+    legend(t,x,y,angle,back,.8)
 
 
 def line(points,back=False):
@@ -639,127 +639,145 @@ def frame(left,bottom,right,top,name='',gap=0,back=False,at=None,low=False,
         bar(u,bottom+radius,u,top-radius,back)
 
 
+# Keep library outlines as the boundaries of the sockets. Reference fields
+# are editable on the assembly layer. J7 and J18 already face the back.
+for ref,fp in fps.items():
+    if ref!='J18' and (ref.startswith('J') or ref in ('U1','D2','D3')):
+        field=fp.Reference()
+        field.SetLayer(k.F_Fab)
+        field.SetVisible(True)
+        field.SetTextSize(k.VECTOR2I(nm(.8),nm(.8)))
+        field.SetTextThickness(nm(.15))
+# J7 is populated from the back, but its tails are probed from the front.
+field=fps['J7'].Reference()
+field.SetMirrored(False)
+field.SetTextAngleDegrees(0)
+field.SetPosition(point(28.35,0))
+for item in fps['U1'].GraphicalItems():
+    if item.GetLayer()==k.F_SilkS and item.GetClass()=='PCB_TEXT':
+        item.SetTextSize(k.VECTOR2I(nm(.8),nm(.8)))
+
+
+def border(points):
+    """Open section boundary, with the same corner radius as frame()."""
+    start=points[0]
+    for a,c,d in zip(points,points[1:],points[2:]):
+        def towards(p):
+            return tuple((v-u)*.66/math.dist(p,c) for u,v in zip(c,p))
+        u,v=towards(a),towards(d)
+        p=tuple(x+y for x,y in zip(c,u))
+        q=tuple(x+y for x,y in zip(c,v))
+        m=tuple(x+(y+z)*(1-2**-.5) for x,y,z in zip(c,u,v))
+        bar(*start,*p)
+        shape(p,q,k.F_SilkS,.15,m)
+        start=q
+    bar(*start,*points[-1])
+
+
 def pins(ref,words,y,angle=0):
     for i,txt in enumerate(words.split(),1):
-        label(txt,pos(f'{ref}.{i}')[0],y,angle)
+        if txt!='-':
+            label(txt,pos(f'{ref}.{i}')[0],y,angle)
 
 
-# A single divider fits in the space between each XH and its neighbour.
-line([(-6.30,28.05),(-10.34,28.05),(-11,28.71),(-11,46.49),(-10.34,47.15),(-3.54,47.15)])
-line([(3.54,47.15),(10.37,47.15),(10.37,28.05)])
-bar(2.15,28.05,55.6,28.05)
-line([(64.15,28.05),(68.34,28.05),(69,28.71),(69,46.49),(68.34,47.15),(61.54,47.15)])
-line([(54.46,47.15),(48.42,47.15),(48.42,28.05)])
-# The XH pairs have the same pin pitch and a 7.35 mm central aisle.
+# Opposing XH pairs. Keep the two labels in the aisle clear of both plugs.
 for ch,left,right in (('B','J13','J12'),('A','J10','J11')):
-    x=(pos(left+'.1')[0]+pos(right+'.1')[0])/2+.525
-    title('MOTOR '+ch,-1.98 if ch=='B' else 59.77,27.68)
-    for dx,ref in ((-2.6,left),(2.6,right)):
-        u=x+dx
-        label('M1',u,pos(ref+'.1')[1],90)
-        label('M2',u,pos(ref+'.6')[1],90)
-        legend(ref,u,35.0,90)
-        label(('DRV ' if ref in ('J10','J12') else 'MOT ')+ch,u,39.75,90)
-    label('Check 5V/GND',x-.86,37.8,90)
-    label('before plugging',x+.86,37.8,90)
+    mid=(pos(left+'.1')[0]+pos(right+'.1')[0])/2+.525
+    for dx,ref in ((-1.95,left),(1.95,right)):
+        u=mid+dx
+        label('M1',u,pos(ref+'.1')[1])
+        label(('DRV ' if ref in ('J10','J12') else 'MOT ')+ch,u,38,90)
+label('Check 5V/GND',-4.75,25.65)
+label('before plugging',-4.75,24.05)
 
-# Driver tails and the neighbouring analogue header.
-pins('J7','E2A E2B E1A E1B BAT GND 5V 3V3 NC PWMB BIN2 BIN1 STBY AIN1 AIN2 PWMA',-3.52,90)
-legend('J7',7.13,.20)
-legend('J17',10.95,pitch)
-title('TEST',6.14,pitch)
-bar(7.68,-5.93,49.1,-5.93)
-line([(7.68,-5.93),(7.68,-1.24),(8.02,-.90)])
-line([(49.10,-5.93),(49.10,1.10),(39.37,1.10)])
-# 1 and 6 are the starting contacts of the two consecutive groups of five.
-for y,words in ((3.80,'1 G IA IB G SCL'),(2.06,'6 SDA G CTX RST 3V3')):
-    for x,word in zip((39.67,41.96,44.44,46.89,49.99,53.15),words.split()):
-        label(word,x,y)
-bar(40.33,1.46,40.33,4.45)
-legend('J3',9.5,-7.87)
-title('HC-SR04',15.35,-7.87)
-label('VCC',21.51,-7.87)
-frame(7.68,-9.68,49.1,-6.45,skip=[(-6.45,23.45,34.55)])
+# The 1.16 mm between the Blue Pill and the Dupont plug also contains
+# two library outlines. Group each return with the pins following it.
+pins('J7','E2A E2B E1A E1B BAT GND 5V 3V3 - PWMB BIN2 BIN1 STBY AIN1 AIN2 PWMA',-3.40,90)
+for start,words,x0 in ((1,'G IA IB',39.98),(4,'G SCL SDA',44.63),(7,'G CTX RST 3V3',49.28)):
+    names=words.split()
+    x=pos(f'J17.{start}')[0]
+    bar(x-.55,4.46,x+(len(names)-1)*pitch+.55,4.46)
+    for i,t in enumerate(names):
+        label(t,x0+1.34*i,2.70,90)
+    bar(x0-.50,4.46,x0+1.34*(len(names)-1)+.50,4.46)
+title('TEST',10.02,2.86)
+border([(7.68,.96),(7.68,-5.82),(49.10,-5.82),(49.10,.96)])
+frame(7.68,-9.63,49.1,-6.37,skip=[(-6.37,23.40,34.60)])
+title('HC-SR04',15.3,-7.99)
+label('VCC',21.55,-7.99)
 for i,val in enumerate(('5V','3V3')):
-    y=pos('D'+str(i+2)+'.1')[1]
-    legend('D'+str(i+2),51,y)
-    label(val,57,y)
-frame(49.62,-9.68,59.16,-2.50,'PWR',2.43,at=52.67)
-# CAN, Bluetooth and the serial connector.
-# Fan out the last two names around the H1 screw head.
-pins('J8','G H',-2.40)
-label('L',-3.54,-2.40)
-label('G',3.33,-2.40)
-bar(-2.17,-3.09,-2.86,-2.40)
-bar(1.51,-3.09,2.20,-2.40)
-pins('J9','G H L G',10.81)
-legend('J8',-8.25,-.10)
-legend('J9',-8.25,1.92)
-# Use the outer XH edges to close the CAN bay next to the screw.
-title('CAN',-5.52,.91)
-line([(-11.08,10.34),(-11.08,11.91),(-10.42,12.57),(1.0,12.57),(1.66,11.91),(1.66,10.34)])
-line([(-11.08,3.14),(-11.08,-7.75),(-10.56,-8.27)])
-bar(3.24,-9.52,3.24,-3.31)
-legend('JP2',5.40,-8.56)
-label('120R',5.40,-6.78)
-title('HC-05',64.89,8.70)
-legend('J2',59.9,8.7)
-line([(58.32,8.70),(57,8.70),(56.34,8.04),(56.34,4.00)])
-bar(62,-8.96,62,3.76)
-line([(62,-8.96),(62.66,-9.62),(67.74,-9.62),(68.84,-8.52),(68.84,8.04),(68.18,8.70)])
+    label(val,57,pos('D'+str(i+2)+'.1')[1])
+frame(49.65,-9.63,59.25,-2.55,skip=[(-2.55,54.9,59.25)])
+
+# The CAN pin names use the same offset on both connectors.
+for ref in ('J8','J9'):
+    pins(ref,'- H L -',pos(ref+'.1')[1]+3.18)
+title('CAN',-6.55,.65)
+label('120R',5.36,-7.05)
+title('HC-05',64.89,8.25)
+border([(61.75,8.25),(56.60,8.25),(56.60,3.95)])
+border([(68.03,8.25),(68.80,8.25),(68.80,-9.32),(62,-9.32),(62,3.90)])
 label('STATE',60.1,5.35)
-legend('J15',58.67,25.5)
-pins('J15','G TX NC',23.1)
-# U1 has three edges, USB and its outline in the library.
-bar(2.54,27.5,54.76,27.5)
-title('Blue Pill',28.65,26)
-bar(8,26,22.89,26)
-bar(34.41,26,48.98,26)
-legend('BalanceBot main board',28.65,17.76,size=1.45,pen=.20)
-label('Rev A  2026-12',28.65,14.74)
-label('SWD',-.25,16.25,90)
-legend('U1',5.2,26)
-label('PB12',52.2,26)
-# OLED and interrupt selector.
-title('OLED',10,58.18)
-line([(7.18,58.18),(4.96,58.18),(4.30,57.52),(4.30,48.33),(4.96,47.67),(10.43,47.67)])
-line([(12.82,58.18),(20.8,58.18),(21.46,57.52),(21.46,43.29)])
-legend('J4',7.5,54.72)
-label('GND',7.5,50.98)
-label('GY',44.66,45.5)
-label('ICM',50.41,48.01)
-legend('JP1',46,50.215)
-bar(44.75,49.34,45.9,49.34,w=.20)
+pins('J15','G TX -',23.15)
+
+# Use the top edge of the sensor area for module titles.
+title('Blue Pill',28.65,16.25)
+label('SWD',.35,16.25,90)
+# Shared baseline leaves 0.20 mm over J14's outline and 0.50 to the edge.
+rear=58.378
+title('OLED',10,rear)
+border([(7.28,rear),(4.35,rear),(4.35,47.7),(10.43,47.7)])
+border([(12.72,rear),(21.50,rear),(21.50,43.24)])
+label('GND',8.1,50.3)
+label('GY',44.65,45.48)
+label('ICM',50.4,48.01)
+bar(44.75,49.45,45.9,49.45,w=.20)
 for ref,pin in (('J16','DI'),('J1','VCC'),('J5','VCC')):
     px,py=pos(ref+'.1')
-    label(pin,px,py+(2.33 if ref!='J5' else -2.48))
+    label(pin,px,py+(2.22 if ref!='J5' else -2.32))
+border([(10.4,28.00),(10.4,41.55),(14.8,41.55)])
+bar(22.5,41.55,34.35,41.55)
+border([(41.15,41.55),(48.47,41.55),(48.47,28.00)])
+bar(26.72,28.00,26.72,41.55)
+title('W25Q64',18.65,41.55)
+title('GY-521',37.75,41.55)
+frame(22.05,43.2,48.47,51.15,'ICM42688',4.55,at=34.1,low=True)
 
-# Headers and close-fitting modules share one datum across the board.
-bar(10.37,42.10,15.10,42.10)
-bar(22.20,42.10,33.12,42.10)
-bar(42.42,42.10,48.42,42.10)
-title('SENSORS',37.77,42.10)
-bar(26.72,28.05,26.72,42.10)
-for ref,name,x in [('J16','W25Q64',18.65),('J1','GY-521',37.77)]:
-    title(name,x,37.76)
-    legend(ref,x,35.34)
-title('FLASH',18.65,42.10)
-legend('J5',28.02,44.02)
-title('ICM42688',34.15,44.02)
-bar(39.65,43.29,48.42,43.29)
-line([(22.82,43.29),(22.64,43.29),(21.98,43.95),(21.98,50.51),
-      (22.64,51.17),(47.76,51.17),(48.42,50.51),(48.42,47.15)])
-# The pin map reads in the same orientation as the 2 x 6 header.
-frame(21.98,51.70,69,58.18,'LOGIC TEST',5.68,at=52.5,radius=1.25,
-      skip=[(51.70,54.6,61.4),(58.18,39.27,43.07)])
-legend('J14',41.17,58.18)
-for y,words in ((56.19,('IMU CS','CAN RX','GND','GND','GND','GND')),
-                (53.65,('PB4','INT','SCK','MOSI','MISO','FLASH CS'))):
-    for x,txt in zip((41.17,46.98,51.59,55.17,58.95,64.92),words):
-        label(txt,x,y)
-bar(39.1,54.92,68.13,54.92)
-for x in (44.02,49.95,53.25,57.06,61.05):
-    bar(x,54.59,x,55.25)
+# J14: follow the physical 2 x 6 pin order, with one wide cell for ground.
+x0,step=38.69,4.98
+x1=x0+6*step
+lo,mid,hi=52.72,55.60,rear
+title('LOGIC TEST',30.40,hi)
+bar(25.3,hi,22.71,hi)
+bar(35.5,hi,x0,hi)
+border([(x0,hi),(x1,hi),(x1,lo),(x0,lo)])
+bar(x0,mid,x1,mid)
+for i in range(6):
+    x=x0+i*step
+    bar(x,lo,x,mid if i>=3 else hi)
+for i,t in enumerate(('IMU CS','CAN RX','GND')):
+    label(t,x0+(i+.5 if i<2 else 4)*step,(mid+hi)/2)
+for i,t in enumerate(('PB4','INT','SCK','MOSI','MISO')):
+    label(t,x0+(i+.5)*step,(lo+mid)/2)
+label('FLASH',x0+5.5*step,54.80)
+label('CS',x0+5.5*step,53.49)
+
+
+def logo(ref,ident,x,y):
+    fp=k.FootprintLoad(str(ROOT/'mainboard.pretty'),ident)
+    fp.SetFPIDAsString('mainboard:'+ident)
+    fp.SetReference(ref)
+    fp.SetUuid(item_id(ref))
+    for kind,group in [('field',fp.GetFields()),('graphic',fp.GraphicalItems())]:
+        for i,child in enumerate(group):
+            child.SetUuid(item_id(f'{ref}/{kind}/{i}'))
+    fp.SetPosition(point(x,y))
+    b.Add(fp)
+
+
+logo('LOGO1','Logo_Egret_12mm_Front',-3.1,55.03)
+logo('LOGO2','Logo_Egret_20mm_Back',29.7,39.3)
+
 
 # Bottom component references, grouped by common baselines.
 for ref in ('R8','C5','C10','R1','R11','R12','C12','R2'):
@@ -774,14 +792,15 @@ for ref,x,y,ang in [
     ('C9',48.44,27.1,0),('C11',-1.55,41.98,0),
     ('D4',-1.65,11.2,0),('U3',-1.45,16.6,0),
     ('C8',-1.7,21.9,0),('R13',-9.85,19.35,90),
-    ('R14',1.15,-8.55,0),('D1',2.87,17.25,0),
+    ('R14',1.15,-8.50,0),('D1',2.87,17.25,0),
     ('C1',17.64,-5.5,90),('C6',5.61,21.15,0),
-    ('J7',6.1,2.25,0),('J18',57.7,8.5,0)]:
+    ('J18',57.7,8.5,0)]:
     legend(ref,x,y,ang)
+label('J7',6.1,2.25,back=True)
 for txt,x,y in [('E2A',5.93,-.2),('3V3',52.7,20.66),('5V',53.2,14.31),('GND',62.65,16.85)]:
     label(txt,x,y,back=True)
-legend('BalanceBot main board',29,39,back=True,size=1.45,pen=.20)
-label('Rev A  2026-12',29,36.25,back=True)
+title('BalanceBot main board',29.7,50.85,back=True)
+title('Rev A  2026-12',29.7,49.05,back=True)
 
 # Bottom assembly groups.
 frame(-10.98,25.50,10.08,45.88,'SENSE B',4.34,True,at=0)
@@ -813,5 +832,24 @@ if not k.SaveBoard(str(FILE), b, True):
 subprocess.run([CLI, 'pcb', 'drc', '--refill-zones', '--save-board', '--all-track-errors',
                 '--schematic-parity', '--severity-all', '--exit-code-violations',
                 '-o', TEMP / 'build.rpt', FILE], check=True)
-subprocess.run([sys.executable, '-B', ROOT / 'scripts/check_layout.py', FILE, 'standing left'], check=True)
-
+# check_layout.fab() expects pads or Fab geometry on every footprint.
+# For the mechanical check only, include the actual ink bounds of each
+# padless logo as a Fab rectangle. Never save these to the production PCB.
+mechanical = TEMP / 'mechanical.kicad_pcb'
+assembly = k.LoadBoard(str(FILE))
+for fp in assembly.GetFootprints():
+    if fp.GetReference() not in ('LOGO1','LOGO2'):
+        continue
+    bounds = fp.GetBoundingBox(False, False)
+    box = k.PCB_SHAPE(fp)
+    box.SetLayer(k.B_Fab if fp.IsFlipped() else k.F_Fab)
+    box.SetShape(k.SHAPE_T_RECT)
+    box.SetStart(bounds.GetOrigin())
+    box.SetEnd(bounds.GetEnd())
+    box.SetWidth(nm(.05))
+    fp.Add(box)
+if not k.SaveBoard(str(mechanical), assembly, True):
+    raise OSError(f'Failed to write {mechanical}')
+print('Checking mechanical copy with logo bounds:', mechanical, flush=True)
+subprocess.run([sys.executable, '-B', ROOT / 'scripts/check_layout.py',
+                mechanical, 'standing left'], check=True)
