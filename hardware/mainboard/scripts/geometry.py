@@ -87,8 +87,25 @@ def edges(b):
     return x - w / 2, y - h / 2, x + w / 2, y + h / 2
 
 
+def stacked():
+    """Seen from above, module bodies may not cover each other or another module's socket. The HC-SR04 transducers and the SWD
+    plug are the two exceptions."""
+    modules = {"U1 Blue Pill": "U1", "GY-521": "J1", "ICM42688": "J5", "HC-05": "J2", "HC-SR04": "J3", "OLED": "J4", "W25Q64": "J16"}
+    out = []
+    for n, own in modules.items():
+        p = edges(BOXES[n])
+        for m, b in BOXES.items():
+            other = m in modules and list(modules).index(m) > list(modules).index(n)
+            socket = m.split()[0] in modules.values() and m not in modules and m.split()[0] != own
+            q = edges(b)
+            ox, oy = min(p[2], q[2]) - max(p[0], q[0]), min(p[3], q[3]) - max(p[1], q[1])
+            if (other or socket) and min(ox, oy) > 0.02:
+                out.append("%s covers %s by %.1f x %.1f" % (n, m, ox, oy))
+    return out
+
+
 def main():
-    bad = []
+    bad = stacked()
     for (a, A), (b, B) in itertools.combinations(BOXES.items(), 2):
         p, q = edges(A), edges(B)
         ox, oy = min(p[2], q[2]) - max(p[0], q[0]), min(p[3], q[3]) - max(p[1], q[1])
