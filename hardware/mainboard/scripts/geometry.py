@@ -34,48 +34,51 @@ DRIVER_PARTS = {
 # ref: (pad 1 x, pad 1 y, KiCad rotation). At 0 a vertical socket runs to -y, at 90 to +x, at 180 to +y, at 270 to -x.
 PADS = {
     "J7": (HEADER_X1, HEADER_Y, 90),   # on the bottom side; E2A is the left pin of the driver seen from above
-    "U1": (53.03, 48.82, 270),         # USB end to the right, SWD pins to the left
-    "J1": (37.89, 28.2, 270),          # GY-521 parts up, body towards the front, as on the breadboard: VCC on the right
-    "J5": (39.16, 25.5, 270),          # room for the ICM42688 module, one IMU at a time; pin order and size still to come
-    "J16": (57.3, 31.5, 180),            # W25Q64 parts up, body towards the right edge: DI at the front
+    "U1": (53.18, 48.82, 270),         # USB end to the right, SWD pins to the left
+    "J1": (26.49, 28.2, 270),          # GY-521 parts up, body towards the front, as on the breadboard: VCC on the right
+    "J5": (49.29, 28.2, 270),          # ICM42688 beside it, body towards the front; pin order and size still to come
+    "J16": (57.3, 31.48, 180),            # W25Q64 parts up, body towards the right edge: DI at the front
     "J3": (7.19, 4.7, 90),             # HC-SR04 standing, transducers to the front: VCC on the left
 }
 
 # name: (centre x, centre y, width, height, lowest point above the board, highest point)
 BOXES = {
-    "U1 Blue Pill": (28.9, 41.2, 53, 22.5, 11, 21.1),
-    "U1 rear row": (28.9, 48.82, 50.8, 2.54, 0, 8.5),
-    "U1 front row": (28.9, 33.58, 50.8, 2.54, 0, 8.5),
-    "SWD plug": (-4.6, 41.2, 14, 10.5, 12, 16),
-    "J1": (29, 28.2, 20.32, 2.54, 0, 8.5),
-    "GY-521": (29, 21.7, 21, 16, 11, 14.6),
-    "J5": (29, 25.5, 22.86, 2.54, 0, 8.5),
-    "ICM42688": (29, 19.15, 25.4, 17.78, 11, 15),
-    "J2 pads": (37.8, 15.75, 5.1, 15.24, 0, 5.2),
-    "J2 body": (30.0, 15.75, 8.6, 15.24, 0, 5.2),
-    "HC-05": (7.0, 15.75, 37.4, 16.5, 0.9, 8.5),
+    "U1 Blue Pill": (29.05, 41.2, 53, 22.5, 11, 21.1),
+    "U1 rear row": (29.05, 48.82, 50.8, 2.54, 0, 8.5),
+    "U1 front row": (29.05, 33.58, 50.8, 2.54, 0, 8.5),
+    "SWD plug": (-4.45, 41.2, 14, 10.5, 12, 16),
+    "J1": (17.6, 28.2, 20.32, 2.54, 0, 8.5),
+    "GY-521": (17.6, 21.7, 21, 16, 11, 14.6),
+    "J5": (40.4, 28.2, 20.32, 2.54, 0, 8.5),
+    "ICM42688": (40.6, 19.7, 25, 20, 11, 15),          # a guess that leaves room; measure the module
+    "J2 pads": (37.8, 15.15, 5.1, 15.24, 0, 5.2),
+    "J2 body": (30.0, 15.15, 8.6, 15.24, 0, 5.2),
+    "HC-05": (7.0, 15.15, 37.4, 16.5, 0.9, 8.5),
     "J3": (11, 4.7, 10.16, 2.54, 0, 8.5),
     "HC-SR04": (11, 4.1, 45, 3.6, 8.6, 31),
     "HC-SR04 transducers": (11, -4.1, 43, 12.8, 10, 27),
     "HC-SR04 view": (11, -40, 43, 59, 10, 27),
-    "J4": (47.9, 14.8, 10.16, 13.9, 0, 5.2),
-    "OLED": (47.9, 5.7, 27.4, 4.0, 2, 29.5),
+    "J4": (47.9, 14.6, 10.16, 13.9, 0, 5.2),
+    "OLED": (47.9, 5.5, 27.4, 4.0, 2, 29.5),
     "OLED view": (47.9, -30, 22, 67, 19, 29),
-    "W25Q64": (62.9, 37.85, 14.5, 16, 11, 14.6),
-    "J16": (57.3, 37.85, 2.54, 15.24, 0, 8.5),
-    "J12 DRV B": (14.8, 55.6, 17.4, 5.75, 0, 18),
-    "J10 DRV A": (43.2, 55.6, 17.4, 5.75, 0, 18),
-    "J13 MOT B": (-2.2, 26.9, 17.4, 5.75, 0, 18),
-    "J11 MOT A": (60.2, 26.9, 17.4, 5.75, 0, 18),
-    "J8 CAN": (54.7, -7.0, 12.4, 5.0, 0, 18),
-    "J9 CAN": (41.5, -7.0, 12.4, 5.0, 0, 18),
+    "W25Q64": (62.9, 37.83, 14.5, 16, 11, 14.6),
+    "J16": (57.3, 37.83, 2.54, 15.24, 0, 8.5),
     "J14 TEST": (66.3, 0.8, 5.08, 20.32, 0, 18),
     "J15 UART": (67.5, 16.5, 2.54, 7.62, 0, 18),
-    "JP1": (14.2, 27.5, 4.6, 2.5, 0, 1),
-    "JP2": (36.5, -2.4, 2.54, 2.54, 0, 1),
+    "JP1": (31.5, 25.1, 4.6, 2.5, 0, 1),
+    "JP2": (4.15, 55.6, 2.54, 5.08, 0, 11),
     "J7 joints": (HEADER_X1 + 19.05, HEADER_Y, 40.64, 2.0, 0, 2),
 }
-ONE_AT_A_TIME = [{"GY-521", "ICM42688"}]
+# JST XH, top entry: 5.75 mm deep, 9.8 mm high with the plug in [JST]. Above that only the wires, which start 1.6 mm inside the ends.
+XH = {
+    "J12 DRV B": (15.4, 55.6, 6), "J10 DRV A": (42.6, 55.6, 6),
+    "J13 MOT B": (-2.3, 26.3, 6), "J11 MOT A": (60.3, 26.3, 6),
+    "J9 CAN": (-4.6, 55.6, 4), "J8 CAN": (62.6, 55.6, 4),
+}
+for name, (x, y, n) in XH.items():
+    BOXES[name] = (x, y, 2.5 * (n - 1) + 4.9, 5.75, 0, 9.8)
+    BOXES[name.split()[0] + " wires"] = (x, y, 2.5 * (n - 1) + 1.8, 3, 9.8, 18)
+
 OFF_BOARD = {"OLED", "OLED view", "W25Q64", "SWD plug", "HC-SR04", "HC-SR04 transducers", "HC-SR04 view", "HC-05"}
 
 
@@ -89,9 +92,11 @@ def main():
     for (a, A), (b, B) in itertools.combinations(BOXES.items(), 2):
         p, q = edges(A), edges(B)
         ox, oy = min(p[2], q[2]) - max(p[0], q[0]), min(p[3], q[3]) - max(p[1], q[1])
-        same = a.split()[0] == b.split()[0] or any({a, b} == pair for pair in ONE_AT_A_TIME)
+        same = a.split()[0] == b.split()[0]
         if min(ox, oy, min(A[5], B[5]) - max(A[4], B[4])) > 0.02 and not same:
             bad.append("%s hits %s by %.1f x %.1f" % (a, b, ox, oy))
+        if not same and A[4] == B[4] == 0 and min(A[5], B[5]) > 3 and min(ox, oy) > -0.98:
+            bad.append("%s and %s are %.2f mm apart, the courtyards need 1.0" % (a, b, -min(ox, oy)))
     for n, b in BOXES.items():
         e = edges(b)
         if n not in OFF_BOARD:
