@@ -8,10 +8,10 @@ manual's photos; [est] usual size of that part type.
 import itertools
 import math
 
-# The header finds its own place; the slots take up the difference. Change these two if it sits elsewhere.
+# The header finds its own place; the loose holes take up the difference. Change these two if it sits elsewhere.
 HEADER_X1 = 9.7           # pin 1 (E2A): 9.2 to 9.7 [ruler], 9.95 [photo]
-HEADER_Y = 0.6            # 0 to 0.4 [photo], 0.7 to 1.7 [ruler]
-HOLE_SLOT = (4.3, 6.0)    # M3 in a slot along y: 0.6 mm of play in x, 1.45 mm in y
+HEADER_Y = 0.0            # on the line through the two front screws, seen on the real board; 0 to 0.4 [photo]
+HOLE_DRILL = 4.3          # M3 screw in a 4.3 mm hole: 0.6 mm of play any way
 
 HOLES = {"H1": (0, 0), "H2": (58, 0), "H3": (0, 49), "H4": (58, 49)}   # [ruler] and [R3T p6] agree
 OUTLINE = (-12.0, -16.5, 70.0, 53.5)                                    # 82 along the axle, 70 across
@@ -103,8 +103,7 @@ def main():
         if e[0] < MOTORS[0] + 3 or e[2] > MOTORS[1] - 3:
             bad.append("%s is within 3 mm of a motor" % n)
         for h, (x, y) in HOLES.items():
-            slot = (HOLE_SLOT[1] - HOLE_SLOT[0]) / 2
-            d = math.hypot(max(e[0] - x, 0, x - e[2]), max(e[1] - y - slot, 0, y - slot - e[3]))
+            d = math.hypot(max(e[0] - x, 0, x - e[2]), max(e[1] - y, 0, y - e[3]))
             if b[4] < 4 and d < 3.5:
                 bad.append("%s is %.1f mm from the screw at %s, the head and washer need 3.5" % (n, d, h))
     room = DRIVER_TO_DECK - SPACER - BOARD

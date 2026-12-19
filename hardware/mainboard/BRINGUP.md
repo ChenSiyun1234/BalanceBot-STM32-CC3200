@@ -12,7 +12,7 @@ None of this has been done yet; the board has not been built.
 ## Mounting
 
 Four M3x15 standoffs on the driver's own holes. Solder J7 last: plug the two long-tail sockets onto the driver, lower the board over
-the tails, tighten the screws in the slots, then solder and cut the tails. That way the header sets the position, not my measurements.
+the tails, tighten the screws in the loose holes, then solder and cut the tails. That way the header sets the position, not my measurements.
 Keep every joint under the board shorter than 2 mm; the tallest part on the driver is 11 mm high and the gap is 15 mm.
 
 ## Step 1: balance with the modules I already have

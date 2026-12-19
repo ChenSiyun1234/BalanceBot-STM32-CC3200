@@ -11,7 +11,7 @@ PIECES = {"U1": 2}
 LOOSE = [
     ("J7", "1x8 stacking socket, 8.5 mm body, 11 mm tails", "", 2, "Taobao; cut the tails after soldering"),
     ("", "M3x15 female-female standoff", "C551335", 4, "driver to main board"),
-    ("", "M3 washer, 7 mm", "", 4, "over the slots"),
+    ("", "M3 washer, 7 mm", "", 4, "over the 4.3 mm holes"),
     ("JP2", "2.54 mm jumper cap", "C100114", 1, ""),
     ("J10 J12", "XH 6-pin cable, both ends, about 100 mm", "", 2, "check the pin order with a meter before use"),
 ]

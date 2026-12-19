@@ -160,7 +160,7 @@ def part(ref, x, y, name=None, rot=0, text=None, mirror=False):
     if power:
         value,fp,code = name,"",""
     elif hole:
-        value,fp,code,name = "M3, 4.3 x 6 mm slot","mainboard:Slot_M3_4.3x6.0mm","","MountingHole"
+        value,fp,code,name = "M3, 4.3 mm hole","mainboard:Hole_M3_4.3mm","","MountingHole"
     else:
         value,fp,code,where = PARTS[ref]
         assert page==where
