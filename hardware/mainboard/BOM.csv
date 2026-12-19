@@ -25,7 +25,6 @@ R15 R17,25mR 2W,R_2512_6332Metric,C2904229,2,5,szlcsc.com,
 U1,BluePill,BluePill_Socket,C2905423,2,3,szlcsc.com,
 U3,SN65HVD230DR,SOIC-8_3.9x4.9mm_P1.27mm,C12084,1,2,szlcsc.com,
 U4 U5,INA240A1DR,SOIC-8_3.9x4.9mm_P1.27mm,C2060769,2,3,szlcsc.com,8800 in stock; none at DigiKey or Mouser
-J5 J6,"SparkFun 18020, LSM6DSO breakout",,1568-18020-ND,1,1,digikey.cn,807 in stock; solder 2.54 mm pin headers to it
 J7,"1x8 stacking socket, 8.5 mm body, 11 mm tails",,,2,3,Taobao,cut the tails after soldering
 ,M3x15 female-female standoff,,C551335,4,5,szlcsc.com,driver to main board
 JP2,2.54 mm jumper cap,,C100114,1,5,szlcsc.com,

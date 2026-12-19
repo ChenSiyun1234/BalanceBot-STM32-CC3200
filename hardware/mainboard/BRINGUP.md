@@ -24,7 +24,7 @@ The flash module sits in front of the Blue Pill's USB socket, so pull it out bef
 
 Solder: J7 (bottom side), the Blue Pill sockets, J1 to J4, J15, R1, D1, C1 to C4, C6, R6, R7, D2, D3.
 
-Leave out: flash, CAN, current sensing, LSM6DSO sockets. The motor cables go straight to the MD220A, as today.
+Leave out: flash, CAN, current sensing, the second IMU socket. The motor cables go straight to the MD220A, as today.
 
 1. Fit the board without modules, switch on, measure 5 V and 3.3 V at J1, J2, J3 and J4.
 2. Leave JP1 alone: it comes bridged to the GY-521 interrupt. Plug in the Blue Pill and the GY-521, then the rest.
@@ -58,9 +58,19 @@ Solder one channel first (U4, R15, C9, R16, C10, J10, J11).
 4. The reading rises when current leaves AO1 or BO1. Both driver ports have the same pin order in the MD220A manual and schematic,
    although the board is printed with BO1 and BO2 the other way round. Turn each wheel the same way and check that the signs agree.
 
-## Step 6: LSM6DSO over SPI
+## Step 6: ICM-42688-P over SPI
 
-Fit J5, J6, R2. Read WHO_AM_I. Once the driver works, cut the GY side of JP1 and bridge the LSM side with solder.
+The socket waits for the pin order of my module (V1.2), so J5 and J6 in the schematic still show the part I planned before.
+
+1. Before plugging it in, check with a meter whether the module has its own regulator. The chip takes 1.71 V to 3.6 V, so never give it 5 V.
+2. The chip starts in SPI mode and 4-wire is the default. Use SPI mode 0 or 3, the same as the flash. Start at 1 MHz.
+3. Read WHO_AM_I at 0x75. It must return 0x47.
+4. Set INT1 to push-pull (INT_CONFIG, 0x14, bit 1) and clear INT_ASYNC_RESET (INT_CONFIG1, 0x64, bit 4). INT1 starts as open drain,
+   active low, and there is no pull-up on this board. The datasheet says the second bit has to be cleared for INT1 to work properly.
+5. Once the driver works, cut the GY side of JP1 and bridge the other side with solder.
+
+Datasheet DS-000347 rev 1.8: supply p. 13, SPI timing p. 16, SPI modes p. 65, INT_CONFIG p. 66, INT_CONFIG1 p. 86, WHO_AM_I p. 89,
+start-up mode p. 58, 4-wire default p. 94.
 
 ## Firmware changes
 
@@ -71,6 +81,7 @@ Fit J5, J6, R2. Read WHO_AM_I. Once the driver works, cut the GY side of JP1 and
 | OLED | PB8 and PB9, powered from PB6 and PB7 | PC14 (SCL), PC15 (SDA), open drain, 2 MHz; remove the PB6 and PB7 outputs |
 | Timing probe | PA0 | PB4 |
 | OLED image | normal | turned by 180 degrees, the display stands on its pins |
+| New IMU | none | ICM-42688-P on SPI1: chip select PA10, interrupt on PB5, falling edge |
 | Heartbeat LED | PC13 | remove before the flash module is fitted |
 
 The first three are enough to balance. Encoder 2 moved because PB5 is not 5 V tolerant (DS5319, table 5) and the encoder signal is 5 V.

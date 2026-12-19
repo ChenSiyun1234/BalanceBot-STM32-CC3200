@@ -8,12 +8,11 @@ from pathlib import Path
 
 from contract import PARTS
 
-LCSC, DIGIKEY, TAOBAO = "szlcsc.com", "digikey.cn", "Taobao"
+LCSC, TAOBAO = "szlcsc.com", "Taobao"
 PIECES = {"U1": 2}        # two strips of that part
 BUY = {"C2060769": 3, "C12084": 2, "C14486": 5, "C2904229": 5, "C970684": 2, "C83852": 3, "C2297": 5}
 NOT_BOUGHT_BY_REF = ("J7", "JP1")   # J7 is in LOOSE, JP1 is copper
 LOOSE = [
-    ("J5 J6", "SparkFun 18020, LSM6DSO breakout", "1568-18020-ND", 1, 1, DIGIKEY, "807 in stock; solder 2.54 mm pin headers to it"),
     ("J7", "1x8 stacking socket, 8.5 mm body, 11 mm tails", "", 2, 3, TAOBAO, "cut the tails after soldering"),
     ("", "M3x15 female-female standoff", "C551335", 4, 5, LCSC, "driver to main board"),
     ("JP2", "2.54 mm jumper cap", "C100114", 1, 5, LCSC, ""),
