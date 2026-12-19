@@ -11,12 +11,12 @@ None of this has been done yet; the board has not been built.
 
 ## Step 1: balance with the modules I already have
 
-Solder: J7 (bottom side), the Blue Pill sockets, J1 to J4, J15, JP1, R1, D1, C1 to C4, C6, R6, R7, D2, D3.
+Solder: J7 (bottom side), the Blue Pill sockets, J1 to J4, J15, R1, D1, C1 to C4, C6, R6, R7, D2, D3.
 
 Leave out: flash, CAN, current sensing, LSM6DSO sockets. The motor cables go straight to the MD220A, as today.
 
 1. Fit the board without modules, switch on, measure 5 V and 3.3 V at J1, J2, J3 and J4.
-2. Set JP1 to GY. Plug in the Blue Pill and the GY-521, then the rest.
+2. Leave JP1 alone: it comes bridged to the GY-521 interrupt. Plug in the Blue Pill and the GY-521, then the rest.
 3. Flash the firmware with the changes listed below. Wheels off the ground for the first run.
 4. Check with the probe on J14 that the control interrupt runs at about 200 Hz.
 
@@ -44,10 +44,12 @@ Solder one channel first (U4, R15, C9, R16, C10, J10, J11).
    GND, 5V and both motor wires from the MD220A port to the motor plug. Only then connect the motor.
 2. With the motor stopped the ADC should read about half scale. Store that reading as zero.
 3. Compare against a meter in series with the motor at two or three currents.
+4. The reading rises when current leaves pin 1 of the driver port. Pin 1 is AO1 on port A but BO2 on port B, so the same wheel
+   direction can give opposite signs on the two channels. Fix that in the firmware, not in the wiring.
 
 ## Step 6: LSM6DSO over SPI
 
-Fit J5, J6, R2. Read WHO_AM_I, then move JP1 to LSM once the driver works.
+Fit J5, J6, R2. Read WHO_AM_I. Once the driver works, cut the GY side of JP1 and bridge the LSM side with solder.
 
 ## Firmware changes
 

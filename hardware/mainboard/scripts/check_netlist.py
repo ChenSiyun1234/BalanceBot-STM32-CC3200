@@ -6,7 +6,7 @@
 import sys
 import xml.etree.ElementTree as ET
 
-from contract import NC, NETS, PARTS
+from contract import NC, NETS, PARTS, UNNAMED
 
 # Header positions, counted from the USB end (1-20) and back on the other side (21-40).
 BLUEPILL = ("B12 B13 B14 B15 A8 A9 A10 A11 A12 A15 B3 B4 B5 B6 B7 B8 B9 5V G 3.3 "
@@ -48,7 +48,7 @@ def main(path):
         got = nets.get(of.get(sorted(want)[0]), set())
         if got != want:
             bad.append("net %s: missing %s, extra %s" % (name, sorted(want - got), sorted(got - want)))
-        elif of[sorted(want)[0]] != name:
+        elif name not in UNNAMED and of[sorted(want)[0]] != name:
             bad.append("net %s is called %s" % (name, of[sorted(want)[0]]))
     for p in NC:
         if len(nets.get(of.get(p), {p})) > 1:

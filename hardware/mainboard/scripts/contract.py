@@ -18,10 +18,10 @@ PARTS = {
     "J1": ("GY-521", S % 8, "C54876730", "mcu"),
     "J2": ("HC-05", S % 6, "C40877", "mcu"),
     "J3": ("HC-SR04", S % 4, "C54876726", "mcu"),
-    "J4": ("OLED", "mainboard:OLED_Socket_1x04_RightAngle", "", "mcu"),
+    "J4": ("OLED", "mainboard:OLED_Socket_1x04_RightAngle", "C54876733", "mcu"),
     "J5": ("LSM6DSO SPI", S % 6, "C40877", "mcu"),
     "J6": ("LSM6DSO INT", S % 6, "C40877", "mcu"),
-    "JP1": ("INT SEL", H % "1x03", "C49257", "mcu"),
+    "JP1": ("INT SEL", "Jumper:SolderJumper-3_P1.3mm_Bridged12_RoundedPad1.0x1.5mm", "", "mcu"),
     "R1": ("1k", R8, "C17513", "mcu"),
     "R2": ("10k", R8, "C17414", "mcu"),
     # MD220A and power
@@ -41,13 +41,13 @@ PARTS = {
     # flash and CAN
     "J16": ("W25Q64", S % 6, "C40877", "flash_can"),
     "R8": ("100k", R8, "C149504", "flash_can"),
-    "R11": ("33R", R8, "C17634", "flash_can"),
-    "R12": ("33R", R8, "C17634", "flash_can"),
+    "R11": ("33R", R8, "C17634", "mcu"),
+    "R12": ("33R", R8, "C17634", "mcu"),
     "U3": ("SN65HVD230DR", SO8, "C12084", "flash_can"),
     "C8": ("100nF", C8, "C49678", "flash_can"),
     "R13": ("10k", R8, "C17414", "flash_can"),
     "R14": ("120R", "Resistor_SMD:R_1206_3216Metric", "C17909", "flash_can"),
-    "JP2": ("TERM", H % "1x02", "", "flash_can"),
+    "JP2": ("TERM", H % "1x02", "C492401", "flash_can"),
     "D4": ("NUP2105LT1G", "Package_TO_SOT_SMD:SOT-23", "C14486", "flash_can"),
     "J8": ("CAN", XH4, "C144395", "flash_can"),
     "J9": ("CAN", XH4, "C144395", "flash_can"),
@@ -116,6 +116,9 @@ NETS = {
 NC = "U1.21 U1.37 J1.5 J1.6 J2.1 J2.6 J6.1 J6.3 J6.4 J6.5 J6.6 J7.9 U3.5 J15.3".split()
 
 NETS = {k: set(v.split()) for k, v in NETS.items()}
+
+# Two-pin nets that carry no label in the schematic; the names here are only for this file.
+UNNAMED = {"LED_5V", "LED_3V3", "CAN_TERM", "CAN_RS", "SCK_MCU", "MOSI_MCU"}
 
 # Two identical motor channels. The connector pin order is the MD220A one, pin 1 on the square pad.
 for ch, (jd, jm, rs, u, cv, rf, cf), enc, adc in (

@@ -45,8 +45,8 @@ def stock(lib, names):
 
 
 stock("Device", "R C C_Polarized D_Schottky LED")
-stock("Connector_Generic", "Conn_01x03 Conn_01x06 Conn_02x08_Odd_Even")
-stock("Jumper", "Jumper_3_Open Jumper_2_Open")
+stock("Connector_Generic", "Conn_01x03 Conn_02x08_Odd_Even")
+stock("Jumper", "SolderJumper_3_Bridged12 Jumper_2_Open")
 stock("Mechanical", "MountingHole")
 stock("Interface_CAN_LIN", "SN65HVD230")
 stock("Power_Protection", "NUP2105L")
@@ -73,12 +73,12 @@ def block(name, ref, names, w, h, left=(), right=(), top=(), bottom=(), types=No
 
 control = "AIN1 AIN2 BIN1 BIN2 PWMA PWMB STBY".split()
 feedback = "E1A E1B E2A E2B VBAT_ADC".split()
-flash = "SCK_MCU MOSI_MCU CAN_TX CAN_RX FLASH_CS SPI_MISO SPI_MOSI SPI_SCK".split()
+flash = "CAN_TX CAN_RX FLASH_CS SPI_MISO SPI_MOSI SPI_SCK".split()
 debug = "IMU_CS IMU_INT PROBE UART_TX".split()
 left = [(10,30),(11,34),(14,38),(15,42),(25,48),(26,52),(34,56),
         (1,64),(2,68),(3,72),(4,76),(5,80),(8,84),(29,88),
         (21,94),(37,98),(23,106),(24,110),(33,126),(9,130)]
-right = [(35,30),(36,34),(13,46),(30,62),(32,66),(22,70),(7,78),(31,82),
+right = [(35,30),(36,34),(13,46),(30,58),(32,66),(22,70),(7,78),(31,82),
          (27,98),(28,102),(17,110),(16,114),(12,122),(6,126)]
 block("BluePill", "U", BLUEPILL, 12, 56,
       [(p,y-78) for p,y in left], [(p,y-78) for p,y in right],
@@ -94,9 +94,10 @@ block("HC-05", "J", MODULES["J2"].split(), 8, 6, [(2,-2),(3,2)], [(1,-2),(6,2)],
 for name, j, v, g, signal in [("HC-SR04","J3",1,4,2), ("OLED","J4",2,1,3)]:
     block(name,"J",MODULES[j].split(),8,6,[],[(signal,-2),(signal+1,2)],[(v,0)],[(g,0)])
 block("LSM6DSO_SPI","J",MODULES["J5"].split(),8,8,[(1,-6),(2,-2),(3,2),(4,6)],[],[(5,0)],[(6,0)])
-block("LSM6DSO_INT","J",MODULES["J6"].split(),8,8,[(2,-4)],[(1,-6),(3,-2),(4,0),(5,2),(6,6)])
+block("LSM6DSO_INT","J",MODULES["J6"].split(),8,10,[(2,-4)],[(1,-8),(3,-4),(4,0),(5,4),(6,8)])
 block("W25Q64","J",MODULES["J16"].split(),8,16,[(5,-12),(2,-4),(1,4),(4,12)],[],[(6,0)],[(3,0)])
 block("CAN_PORT","J","GND CANH CANL GND".split(),8,4,[(2,-1),(3,1)],[(1,-1),(4,1)])
+block("MOTOR_PORT","J","M1 5V EB EA GND M2".split(),6,12,[(i+1,4*i-10) for i in range(6)])
 # The stock D symbol stacks NC (4) on GND (2). The SOIC permits pin 4 open.
 block("INA240A1D","U","IN- GND REF2 NC OUT VS REF1 IN+".split(),10,8,
       [(8,-4),(1,4)],[(5,0),(4,4)],[(6,-4),(7,4)],[(2,-4),(3,4)],
@@ -127,7 +128,7 @@ def finish():
     sheets = '(sheet_instances (path "/" (page "1")))' if page=="mainboard" else ""
     save(page+".kicad_sch", "\n".join([
         f'(kicad_sch (version 20260101) (generator "draw") (uuid "{uid(page)}") (paper "A4")',
-        f'(title_block (title "BalanceBot main board") (date "2026-12-18") (rev "A") (comment 1 "{pages[page]}"))',
+        f'(title_block (title "BalanceBot main board") (date "2026-12-18") (rev "A") (comment 1 "{pages[page]}") (comment 2 "Siyun Chen") (comment 3 "github.com/ChenSiyun1234/BalanceBot-STM32-CC3200"))',
         "(lib_symbols", *cache.values(), ")", *items, sheets, ")"]))
 
 
@@ -159,7 +160,7 @@ def part(ref, x, y, name=None, rot=0, text=None, mirror=False):
     if power:
         value,fp,code = name,"",""
     elif hole:
-        value,fp,code,name = "M3 in 4.3 mm","MountingHole:MountingHole_4.3mm_M4","","MountingHole"
+        value,fp,code,name = "M3, 4.3 mm hole","MountingHole:MountingHole_4.3mm_M4","","MountingHole"
     else:
         value,fp,code,where = PARTS[ref]
         assert page==where
@@ -172,7 +173,7 @@ def part(ref, x, y, name=None, rot=0, text=None, mirror=False):
     pins = re.findall(r'\(number "(\d+)"',data)
     attrs = "(mirror y)" if mirror else ""
     items.extend([f'(symbol (lib_id "{key}") (at {xy(x,y)} {rot}) {attrs} (unit 1)',
-                  f'(in_bom {"no" if hole else "yes"}) (on_board yes) (dnp no) {uuid(ref)}',
+                  f'(in_bom {"no" if hole or ref=="JP1" else "yes"}) (on_board yes) (dnp no) {uuid(ref)}',
                   prop("Reference",ref,tx,ty,align,power,rot%180),
                   prop("Value",value,tx,ty+2,align,False,rot%180),
                   prop("Footprint",fp,x,y,hide=True),prop("Datasheet",ds[1] if ds else "",x,y,hide=True)])
@@ -211,8 +212,8 @@ def done():
     marks.clear()
     finish()
 
-outputs = {"power":feedback, "mcu":control+debug+flash[:3]+["FLASH_CS"],
-           "flash_can":["CAN_RX","SPI_MISO","SPI_MOSI","SPI_SCK"],
+outputs = {"power":feedback, "mcu":control+debug+["CAN_TX","FLASH_CS","SPI_MOSI","SPI_SCK"],
+           "flash_can":["CAN_RX","SPI_MISO"],
            "current":["IA_ADC","IB_ADC"], "test":[]}
 
 
@@ -240,12 +241,12 @@ def sheet(name,x,y,w,h,a,b):
 start("mainboard")
 motor = dict(zip(feedback+control,[24,29,34,39,44,53,58,63,68,73,78,83]))
 sense = {"IA_ADC":105,"IB_ADC":113}
-spi = dict(zip(flash,[24,29,34,39,44,49,54,59]))
-taps = dict(zip(flash[3:],[98,93,88,83,78]))
+spi = dict(zip(flash,[24,29,34,39,44,49]))
+taps = dict(zip(flash[1:],[98,93,88,83,78]))
 probe = dict(zip(debug,[104,109,114,119]))
 sheet("mcu",84,17,48,109,motor|sense,spi|probe)
 sheet("power",21,17,36,73,{},motor)
-sheet("flash_can",174,17,39,49,spi,{})
+sheet("flash_can",174,17,39,39,spi,{})
 sheet("current",21,98,36,28,{},sense)
 sheet("test",174,71,39,55,taps|probe,{})
 for y in (motor|sense).values():
@@ -270,8 +271,12 @@ supply(100,140)
 for (p,y),n in zip(left,feedback+["IA_ADC","IB_ADC"]+control):
     port(n,44,y)
     wire((44,y),(84,y))
-for n,y in zip(["SCK_MCU","MOSI_MCU","FLASH_CS","CAN_TX","CAN_RX","PROBE","UART_TX"],
-               [62,66,70,110,114,122,126]):
+for y,r,n in [(58,"R11","SPI_SCK"),(66,"R12","SPI_MOSI")]:
+    wire((116,y),(123,y))
+    part(r,126,y,rot=90)
+    wire((129,y),(152,y))
+    port(n,152,y,0)
+for n,y in zip(["FLASH_CS","CAN_TX","CAN_RX","PROBE","UART_TX"],[70,110,114,122,126]):
     wire((116,y),(152,y))
     port(n,152,y,0)
 for j,name,x,y,v,nets in [("J3","HC-SR04",32,128,"+5V",["US_TRIG","US_ECHO"]),
@@ -290,31 +295,31 @@ supply(192,49,length=1)
 for y,n in [(30,"I2C_SCL"),(34,"I2C_SDA")]:
     wire((116,y),(180,y))
     label(n,123,y)
-part("J6",204,64,"LSM6DSO_INT",text=(203,52,"left"))
-part("JP1",154,46,"Jumper_3_Open",270,(157,45,"left"))
-wire((180,40),(154,40),(154,42))
-wire((154,50),(154,60),(192,60))
-label("GY521_INT",164,40)
-label("LSM_INT1",164,60)
-wire((116,46),dot(132,46),(151,46))
-wire((132,46),(132,52))
-port("IMU_INT",132,52,0)
+part("J6",204,64,"LSM6DSO_INT",text=(203,50,"left"))
+part("JP1",170,46,"SolderJumper_3_Bridged12",270,(173,45,"left"))
+wire((180,40),(170,40),(170,42))
+wire((170,50),(170,60),(192,60))
+label("GY521_INT",171,40)
+label("LSM_INT1",173,60)
+wire((116,46),dot(132,46),(167,46))
+wire((132,46),(132,52),(152,52))
+port("IMU_INT",152,52,0)
 
-part("J5",186,84,"LSM6DSO_SPI",text=(203,74,"left"))
+part("J5",186,84,"LSM6DSO_SPI",text=(196,77,"left"))
 supply(186,72,"+3V3",1)
 supply(186,96,length=1)
 part("R2",166,71)
 supply(166,68,"+3V3",1)
 wire((166,74),(166,78))
 wire((116,78),dot(126,78),dot(166,78),(174,78))
-wire((116,82),dot(138,82),(174,82))
-wire((126,78),(126,74))
-port("IMU_CS",126,74,0)
-wire((138,82),(138,86))
-port("SPI_MISO",138,86,180)
+wire((116,82),dot(132,82),(174,82))
+wire((126,78),(126,74),(152,74))
+port("IMU_CS",152,74,0)
+wire((132,82),(132,86),(152,86))
+port("SPI_MISO",152,86,0)
 for y,n in [(86,"SPI_SCK"),(90,"SPI_MOSI")]:
-    port(n,164,y)
-    wire((164,y),(174,y))
+    wire((165,y),(174,y))
+    label(n,165,y)
 
 part("J2",204,108,"HC-05",text=(212,98,"left"))
 supply(204,98,"+5V",1)
@@ -354,12 +359,11 @@ for x,ref in [(34,"C1"),(52,"C2"),(110,"C6"),(154,"C3"),(172,"C4")]:
     part(ref,x,33,"C_Polarized" if ref=="C1" else "C")
     wire((x,24),(x,30))
     supply(x,36)
-for x,r,d,n in [(18,"R6","D2","LED_5V"),(190,"R7","D3","LED_3V3")]:
+for x,r,d in [(18,"R6","D2"),(190,"R7","D3")]:
     part(r,x,30)
     wire((x,24),(x,27))
     part(d,x,43,"LED",90,(x+6,42,"left"))
     wire((x,33),(x,40))
-    label(n,x,37)
     supply(x,46)
 for y,r,shunt,n,out in [(106,"R3","C5","VBAT_DIV","VBAT_ADC")]:
     part(r,112,y,rot=90)
@@ -378,10 +382,8 @@ start("test")
 part("J14",92,72,"Conn_02x08_Odd_Even",text=(93,59,""))
 for i,n in enumerate(["PROBE","IMU_INT","SPI_SCK","SPI_MOSI","SPI_MISO","FLASH_CS","IMU_CS","CAN_RX"]):
     y = 66+2*i
-    row = 52+6*i
-    x = 76-4*min(i,7-i)
-    port(n,44,row)
-    wire((44,row),(x,row),(x,y),(88,y))
+    port(n,60,y)
+    wire((60,y),(88,y))
     wire((98,y),(110,y))
     if i:
         wire((110,y-2),dot(110,y))
@@ -394,38 +396,39 @@ wire((172,72),(178,72))
 done()
 
 start("current")
-for ch,y,j,r,u,c,enc in [("A",34,10,15,4,9,"E1"),("B",94,12,17,5,11,"E2")]:
+for ch,y,j,r,u,c,enc in [("A",27,10,15,4,9,"E1"),("B",84,12,17,5,11,"E2")]:
     m = f"M{ch}_"
-    part(f"J{j}",24,y+24,"Conn_01x06",mirror=True,text=(24,y+13,""))
-    part(f"J{j+1}",206,y+24,"Conn_01x06",text=(206,y+13,""))
-    part(f"R{r}",68,y+20,rot=90)
-    wire((28,y+20),dot(48,y+20),(65,y+20))
-    wire((71,y+20),dot(88,y+20),(202,y+20))
-    label(m+"DRV1",32,y+20)
-    label(m+"MOT1",176,y+20)
+    top = y+18
+    part(f"J{j}",22,top+10,"MOTOR_PORT",mirror=True,text=(22,top-7,""))
+    part(f"J{j+1}",206,top+10,"MOTOR_PORT",text=(206,top-7,""))
+    # The amplifier taps leave right at the two ends of the shunt.
+    part(f"R{r}",68,top,rot=90,text=(74,top-5,"right"))
+    wire((32,top),dot(64,top),(65,top))
+    wire((71,top),dot(72,top),(196,top))
+    wire((64,top),(64,y-4),(96,y-4))
+    wire((72,top),(72,y+4),(96,y+4))
+    label(m+"DRV1",36,top)
+    label(m+"MOT1",180,top)
     for k,n in enumerate(["ENC5V",enc+"B",enc+"A","ENCGND","DRV2"],1):
-        row = y+20+2*k
-        wire((28,row),(202,row))
-        label(m+n,32,row)
-    note("25 mR x 20 = 0.5 V/A, 1.65 V at zero",53,y+10)
-    wire((48,y+20),(48,y-4),(96,y-4))
-    wire((88,y+20),(88,y+4),(96,y+4))
-    part(f"U{u}",110,y,"INA240A1D",text=(97,y-14,"right"))
-    wire((106,y-12),dot(106,y-17),dot(114,y-17),(132,y-17),(132,y-15))
-    supply(106,y-17,"MCU_3V3",0,180)
-    wire((114,y-17),(114,y-12))
+        wire((32,top+4*k),(196,top+4*k))
+        label(m+n,36,top+4*k)
+    note("25 mR x 20 = 0.5 V/A, 1.65 V at zero",20,y+2)
+    part(f"U{u}",110,y,"INA240A1D",text=(121,y+8,"left"))
+    wire((106,y-12),dot(106,y-14),dot(114,y-14),(132,y-14),(132,y-12))
+    supply(106,y-14,"MCU_3V3",0,180)
+    wire((114,y-14),(114,y-12))
     wire((106,y+12),dot(110,y+12),(114,y+12))
     supply(110,y+12,length=1)
-    part(f"C{c}",132,y-12)
-    supply(132,y-9,length=2)
+    part(f"C{c}",132,y-9)
+    supply(132,y-6,length=0)
     part(f"R{r+1}",152,y,rot=90)
     wire((124,y),(149,y))
-    label(f"I{ch}_OUT",132,y)
+    label(f"I{ch}_OUT",138,y)
     wire((155,y),dot(170,y),(188,y))
     port(f"I{ch}_ADC",188,y,0)
     part(f"C{c+1}",170,y+7)
     wire((170,y),(170,y+4))
-    supply(170,y+10,length=2)
+    supply(170,y+10,length=1)
 done()
 
 start("flash_can")
@@ -438,15 +441,9 @@ part("R8",100,23)
 supply(100,20,"+3V3",2)
 wire((100,26),(100,30))
 note("PC13 sinks 3 mA max, LED already uses most of it",45,23)
-for y,branch,r,n,net in [(38,34,"R11","SCK_MCU","SPI_SCK"),(46,50,"R12","MOSI_MCU","SPI_MOSI")]:
+for y,n in [(38,"SPI_SCK"),(46,"SPI_MOSI"),(54,"SPI_MISO")]:
     port(n,32,y)
-    wire((32,y),(45,y))
-    part(r,48,y,rot=90,text=(48,y+3,"") if y==46 else None)
-    wire((51,y),dot(66,y),(138,y))
-    wire((66,y),(66,branch))
-    port(net,66,branch,0)
-port("SPI_MISO",32,54)
-wire((32,54),(138,54))
+    wire((32,y),(138,y))
 
 part("U3",70,92,"SN65HVD230",text=(77,82,"left"))
 wire((70,86),dot(70,73),(94,73),(94,75))
@@ -456,11 +453,10 @@ supply(94,81,length=2)
 supply(70,100)
 port("CAN_TX",32,90)
 wire((32,90),(62,90))
-port("CAN_RX",32,94)
-wire((32,94),(54,94),(54,92),(62,92))
+port("CAN_RX",32,92)
+wire((32,92),(62,92))
 part("R13",42,106)
-wire((62,96),(58,96),(58,100),(42,100),(42,103))
-label("CAN_RS",45,100)
+wire((62,96),(42,96),(42,103))
 supply(42,109)
 wire((78,92),dot(108,92),dot(128,92),dot(172,92),(182,92))
 wire((78,94),dot(112,94),dot(164,94),dot(177,94),(182,94))
@@ -474,7 +470,6 @@ part("R14",136,109,rot=90)
 part("JP2",156,109,"Jumper_2_Open",text=(156,103,""))
 wire((128,92),(128,109),(133,109))
 wire((139,109),(152,109))
-label("CAN_TERM",141,109)
 wire((160,109),(164,109),(164,94))
 note("Fit on the two end nodes only",135,116)
 for j,y in [("J8",93),("J9",113)]:
