@@ -1,4 +1,4 @@
-"""Write the three through-hole sockets and the mounting hole. Coordinates in mm, viewed from above."""
+"""Write the four through-hole sockets and the mounting hole. Coordinates in mm, viewed from above."""
 from pathlib import Path
 from contract import PARTS
 
@@ -6,7 +6,7 @@ folder = Path(__file__).resolve().parents[1] / "mainboard.pretty"
 folder.mkdir(exist_ok=True)
 
 
-def socket(ref, side, pins, bounds):
+def socket(ref, side, pins, bounds, spare=()):
     name = PARTS[ref][1].split(":")[1]
     x,y,r,b = bounds
     mid = (x+r)/2
@@ -28,16 +28,26 @@ def socket(ref, side, pins, bounds):
                  '(fp_text user "USB" (at 7.62 0.63) (layer "F.SilkS") (effects (font (size 1 1) (thickness 0.15))))']
     for i,(px,py) in enumerate(pins,1):
         shape = "rect" if i==1 else "circle"
-        data.append(f'(pad "{i}" thru_hole {shape} (at {px} {py:.2f}) (size 1.7 1.7) (drill 1) (layers "*.Cu" "*.Mask"))')
+        data.append(f'(pad "{i}" thru_hole {shape} (at {px:.2f} {py:.2f}) (size 1.7 1.7) (drill 1) (layers "*.Cu" "*.Mask"))')
+    for px,py in spare:
+        data.append(f'(pad "" thru_hole circle (at {px:.2f} {py:.2f}) (size 1.7 1.7) (drill 1) (layers "*.Cu" "*.Mask"))')
     (folder/(name+".kicad_mod")).write_text("\n".join(data+[" )\n"]),encoding="utf8")
 
 
 socket("U1","F",[(0,i*2.54) for i in range(20)]+[(15.24,i*2.54) for i in reversed(range(20))],
        (-3.63,-2.37,18.87,50.63))
 socket("J7","B",[(0,i*2.54) for i in range(16)],(-1.33,-1.33,1.33,39.43))
-# Right-angle socket, opening away from the pads. Numbered left to right, the reverse of the stock part,
-# because the display stands upside down with its glass facing out.
-socket("J4","F",[(i*2.54,0) for i in range(4)],(-1.27,-10.03,8.89,1.27))
+# Two-row right-angle sockets, opening towards the top of the page. Only the upper row of contacts is used: it holds the
+# module 3.8 mm up, clear of the board. Its pads are the ones furthest from the opening; the other row has no number.
+# OLED: the display stands upside down with its glass facing out, so GND is on the left.
+# HC-05: the module lies parts down with the antenna pointing out, so STATE is on the right.
+def right_angle(ref, n, reverse):
+    xs = [i*2.54 for i in range(n)]
+    socket(ref,"F",[(x,0) for x in (xs[::-1] if reverse else xs)],(-1.27,-12.63,xs[-1]+1.27,1.27),[(x,-2.54) for x in xs])
+
+
+right_angle("J4",4,False)
+right_angle("J2",6,True)
 
 # Loose hole for an M3 screw. The circle is the washer.
 (folder/"Hole_M3_4.3mm.kicad_mod").write_text("""(footprint "Hole_M3_4.3mm" (version 20260206) (generator "sockets") (layer "F.Cu")

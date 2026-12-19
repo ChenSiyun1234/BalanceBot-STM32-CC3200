@@ -16,9 +16,9 @@ PARTS = {
     # modules
     "U1": ("BluePill", "mainboard:BluePill_Socket", "C2905423", "mcu"),
     "J1": ("GY-521", S % 8, "C54876730", "mcu"),
-    "J2": ("HC-05", S % 6, "C40877", "mcu"),
+    "J2": ("HC-05", "mainboard:HC05_Socket_2x06_RightAngle", "C22373932", "mcu"),
     "J3": ("HC-SR04", S % 4, "C54876726", "mcu"),
-    "J4": ("OLED", "mainboard:OLED_Socket_1x04_RightAngle", "C54876733", "mcu"),
+    "J4": ("OLED", "mainboard:OLED_Socket_2x04_RightAngle", "C42163146", "mcu"),
     "J5": ("LSM6DSO SPI", S % 6, "C40877", "mcu"),
     "J6": ("LSM6DSO INT", S % 6, "C40877", "mcu"),
     "JP1": ("INT SEL", "Jumper:SolderJumper-3_P1.3mm_Bridged12_RoundedPad1.0x1.5mm", "", "mcu"),

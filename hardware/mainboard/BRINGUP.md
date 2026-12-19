@@ -28,8 +28,8 @@ Leave out: flash, CAN, current sensing, LSM6DSO sockets. The motor cables go str
 
 ## Step 2: battery voltage
 
-Solder R3 and C5. The divider on the MD220A is not documented: measure the battery and the ADC pin together at two voltages and
-take the ratio from that. Check with a meter that the pin stays under 3.3 V on a full battery before R3 is fitted.
+Solder R3 and C5. The MD220A divides the battery by 11 (100k over 10k, from its schematic), so 8.4 V reads 0.76 V at PA0.
+Compare one reading with a meter.
 
 ## Step 3: flash
 
@@ -50,8 +50,8 @@ Solder one channel first (U4, R15, C9, R16, C10, J10, J11).
    GND, 5V and both motor wires from the MD220A port to the motor plug. Only then connect the motor.
 2. With the motor stopped the ADC should read about half scale. Store that reading as zero.
 3. Compare against a meter in series with the motor at two or three currents.
-4. The reading rises when current leaves pin 1 of the driver port. Pin 1 is AO1 on port A but BO2 on port B, so the same wheel
-   direction can give opposite signs on the two channels. Fix that in the firmware, not in the wiring.
+4. The reading rises when current leaves AO1 or BO1. Both driver ports have the same pin order in the MD220A manual and schematic,
+   although the board is printed with BO1 and BO2 the other way round. Turn each wheel the same way and check that the signs agree.
 
 ## Step 6: LSM6DSO over SPI
 
@@ -70,6 +70,13 @@ Fit J5, J6, R2. Read WHO_AM_I. Once the driver works, cut the GY side of JP1 and
 | Heartbeat LED | PC13 | remove before the flash module is fitted |
 
 The first three are enough to balance. Encoder 2 moved because PB5 is not 5 V tolerant (DS5319, table 5) and the encoder signal is 5 V.
+
+## Levels on the motor driver pins
+
+The TB6612 on the MD220A runs from 5 V and asks for 3.5 V on its inputs (0.7 x VCC in the datasheet). The Blue Pill gives 3.3 V.
+The cart has always run this way, on typical values rather than guaranteed ones. If a motor ever fails to start, look here first.
+STBY also has a 10k pull-up to 5 V on the MD220A and PA4 is not 5 V tolerant. The resistor keeps the current under 0.2 mA, well
+below the 5 mA the pin allows, so it is safe as it is.
 
 ## USB only, battery off
 
