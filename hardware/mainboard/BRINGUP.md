@@ -24,7 +24,10 @@ Tighten the front right screw before fitting the HC-05. Its existing angled pins
 The OLED stands at the rear with the glass facing out. Plug it into the upper row of J4. The lower row is unused.
 The ICM42688 stands behind the GY-521. JP1 selects which interrupt reaches the Blue Pill.
 Both CAN sockets are on the left and wired in parallel. SWD is on the left and USB on the right.
-Dry-fit the W25Q64 between the Blue Pill and J4 before soldering the sockets. The nominal gap to the Blue Pill is 0.15 mm.
+The W25Q64 fits between the Blue Pill and J4. The nominal edge gaps from the Blue Pill to the W25Q64 and GY-521 are
+0.75 mm and 0.95 mm respectively. The W25Q64 clears the GY-521 by 0.79 mm. The upright ICM42688 clears it by 0.75 mm.
+The JP2 cap (2.60 mm wide, 11 mm high) clears the sonar board by 0.85 mm. A 2.60 mm wide, 17 mm high Dupont housing
+on J17 leaves 1.16 mm to the front of the Blue Pill. These figures use the nominal module outlines.
 
 ## Step 1: balance with the modules I already have
 
@@ -88,20 +91,24 @@ start-up mode p. 58, 4-wire default p. 94.
 
 ## Where to measure what
 
-| Experiment | Signals | Where |
+Read the top side with the sonar at the bottom. The J14 legend follows the two physical rows. The square pad at the
+lower left is PB4 (pin 1). J17 is a single row. Read the line marked 1 from left to right, then the line marked 6.
+G means ground. J17 pin 10 is the Blue Pill's 3V3 reference. J7 pin 8 is the driver's separate 3V3 rail.
+
+| Experiment | Labels on the board | Where |
 |---|---|---|
-| Control loop period, jitter, run time | PROBE, IMU INT | J14 |
-| SPI flash and ICM42688, 1 kHz sampling | SCK, MOSI, MISO, both chip selects, INT | J14 |
-| Software, interrupt and DMA I2C compared | SCL, SDA, PROBE | J17, J14 |
-| IMU fault injection | short SDA to GND | J17 |
-| Motor current, current loop step response | IA, IB, 3V3A as reference | J17, scope |
-| Motor step response, system identification | PWM, direction, encoders, battery | J7 tails |
-| Fall shutdown: how long until the motors are off | STBY, PWM, PROBE | J7 tails, J14 |
-| Command to motor delay over CAN | CTX, CRX, PWM | J17, J14, J7 tails |
-| CAN bus levels, second node | CANH, CANL | J8, J9 |
-| Encoder simulation from outside | E1A to E2B, driver unplugged | J7 tails |
-| Reset and start-up behaviour | RST | J17 |
-| Log output | TX | J15 |
+| Control loop period, jitter, run time | PB4 (timing probe), INT (selected IMU interrupt) | J14 pins 1, 3 |
+| SPI flash and ICM42688, 1 kHz sampling | SCK, MOSI, MISO, FLASH CS, IMU CS, INT | J14 pins 5, 7, 9, 11, 2, 3 |
+| Software, interrupt and DMA I2C compared | SCL, SDA, PB4 | J17 pins 5, 6 and J14 pin 1 |
+| IMU fault injection | Short SDA to G | J17 pins 6 and 7 |
+| Motor current, current loop step response | IA, IB, 3V3 reference | J17 pins 2, 3, 10 |
+| Motor step response, system identification | PWMA, PWMB, AIN1, AIN2, BIN1, BIN2, BAT (divided battery voltage) | J7 tails 16, 10, 14, 15, 12, 11, 5 |
+| Time from fall detection to shutdown | STBY, PWMA, PWMB, PB4 | J7 tails 13, 16, 10 and J14 pin 1 |
+| Command to motor delay over CAN | CTX (CAN transmit), CAN RX, PWMA or PWMB | J17 pin 8, J14 pin 4 and J7 tail 16 or 10 |
+| CAN bus levels, second node | H, L with G at either end | J8 or J9 pins 2, 3 |
+| Encoder feedback or external simulation | E2A, E2B, E1A, E1B | J7 tails 1–4. Unplug the driver for simulation |
+| Reset and start-up behaviour | RST (active low) | J17 pin 9 |
+| Log output | G, TX | J15 pins 1, 2 |
 
 Two limits. Only one pin is free for a timing probe; with the display unplugged PC14 and PC15 at J4 can serve as two slow ones.
 USART1 receive is not available, its pin selects the ICM42688. For a two-way serial link unplug the HC-05 and use USART2 at J2.
