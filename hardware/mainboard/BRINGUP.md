@@ -45,7 +45,7 @@ on J17 leaves 1.16 mm to the front of the Blue Pill. These figures use the nomin
 
 ## Step 1: balance with the modules I already have
 
-Solder: J7 (bottom side), the Blue Pill sockets, J1 to J4, J15, R1, D1, C1 to C4, C6, R6, R7, D2, D3.
+Solder: J7 and J18 (bottom side), the Blue Pill sockets, J1 to J4, J14, J15, J17, R1, D1, C1 to C4, C6, R6, R7, D2, D3.
 
 Leave out: flash, CAN, current sensing, the second IMU socket. The motor cables go straight to the MD220A, as today.
 
@@ -74,7 +74,8 @@ JP2 is fitted on the two end nodes only.
 
 Solder one channel first (U4, R15, C9, R16, C10, J10, J11).
 
-1. XH cables are sold in two versions, and the wrong one swaps 5V and GND on the encoder. With the power off, use a meter to check
+1. XH cables are sold in two versions, and the wrong one swaps 5V and GND on the encoder. The right one is sold as 双头反向
+   (opposite-side plugs): it joins pin 1 to pin 1, and the motor manual names it too. With the power off, use a meter to check
    GND, 5V and both motor wires from the MD220A port to the motor plug. Only then connect the motor.
 2. With the motor stopped the ADC should read about half scale. Store that reading as zero.
 3. Compare against a meter in series with the motor at two or three currents.
