@@ -2,5 +2,141 @@
   "meta": {
     "filename": "mainboard.kicad_pro",
     "version": 1
+  },
+  "board": {
+    "design_settings": {
+      "rules": {
+        "min_clearance": 0.2,
+        "min_track_width": 0.2,
+        "min_via_diameter": 0.65,
+        "min_through_hole_diameter": 0.3,
+        "min_via_annular_width": 0.175,
+        "min_hole_clearance": 0.2,
+        "min_copper_edge_clearance": 0.5,
+        "min_text_height": 1,
+        "min_text_thickness": 0.15,
+        "min_silk_clearance": 0.15,
+        "max_error": 0.005
+      },
+      "via_dimensions": [
+        {
+          "diameter": 0.65,
+          "drill": 0.3
+        }
+      ],
+      "track_widths": [
+        0,
+        0.25,
+        0.5,
+        2
+      ],
+      "rule_severities": {
+        "tuning_profile_track_geometries": "warning",
+        "missing_courtyard": "warning",
+        "footprint_type_mismatch": "warning",
+        "track_not_centered_on_via": "warning"
+      }
+    }
+  },
+  "net_settings": {
+    "meta": {
+      "version": 4
+    },
+    "classes": [
+      {
+        "name": "Power",
+        "clearance": 0.2,
+        "via_diameter": 0.65,
+        "via_drill": 0.3,
+        "track_width": 0.5,
+        "priority": 0,
+        "wire_width": 6,
+        "bus_width": 12,
+        "line_style": 0
+      },
+      {
+        "name": "Motor",
+        "clearance": 0.2,
+        "via_diameter": 0.65,
+        "via_drill": 0.3,
+        "track_width": 2,
+        "priority": 1,
+        "wire_width": 6,
+        "bus_width": 12,
+        "line_style": 0
+      },
+      {
+        "name": "Encoder",
+        "clearance": 0.2,
+        "via_diameter": 0.65,
+        "via_drill": 0.3,
+        "track_width": 0.5,
+        "priority": 2,
+        "wire_width": 6,
+        "bus_width": 12,
+        "line_style": 0
+      },
+      {
+        "name": "Default",
+        "clearance": 0.2,
+        "via_diameter": 0.65,
+        "via_drill": 0.3,
+        "track_width": 0.25,
+        "priority": 2147483647,
+        "wire_width": 6,
+        "bus_width": 12,
+        "line_style": 0
+      }
+    ],
+    "netclass_patterns": [
+      {
+        "netclass": "Power",
+        "pattern": "+5V"
+      },
+      {
+        "netclass": "Power",
+        "pattern": "+3V3"
+      },
+      {
+        "netclass": "Power",
+        "pattern": "MCU_5V"
+      },
+      {
+        "netclass": "Power",
+        "pattern": "MCU_3V3"
+      },
+      {
+        "netclass": "Motor",
+        "pattern": "*/MA_DRV1"
+      },
+      {
+        "netclass": "Motor",
+        "pattern": "*/MA_DRV2"
+      },
+      {
+        "netclass": "Motor",
+        "pattern": "*/MA_MOT1"
+      },
+      {
+        "netclass": "Motor",
+        "pattern": "*/MB_DRV1"
+      },
+      {
+        "netclass": "Motor",
+        "pattern": "*/MB_DRV2"
+      },
+      {
+        "netclass": "Motor",
+        "pattern": "*/MB_MOT1"
+      },
+      {
+        "netclass": "Encoder",
+        "pattern": "*/MA_ENC*"
+      },
+      {
+        "netclass": "Encoder",
+        "pattern": "*/MB_ENC*"
+      }
+    ]
   }
 }

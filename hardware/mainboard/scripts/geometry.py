@@ -34,13 +34,14 @@ DRIVER_PARTS = {
 # ref: (pad 1 x, pad 1 y, KiCad rotation). At 0 a vertical socket runs to -y, at 90 to +x, at 180 to +y, at 270 to -x.
 PADS = {
     "J7": (HEADER_X1, HEADER_Y, 90),   # on the bottom side; E2A is the left pin of the driver seen from above
+    "J18": (56.47, 21.93, 0),          # on the bottom side, the driver's red power header: 3.3 V at the rear, ground on the right
     "U1": (53.18, 48.82, 270),         # USB end to the right, SWD pins to the left
     "J2": (33.63, 21.35, 90),          # HC-05 lying, opening to the left: STATE at the rear
-    "J4": (61.06, 21.08, 180),         # OLED upside down, opening to the front: GND on the right
-    "J1": (37.55, 27.29, 0),           # GY-521 parts up, body towards the right: VCC at the rear
-    "J5": (33.29, 28.2, 270),          # ICM42688 standing on angled pins, parts facing the rear, names the front: VCC on the right
+    "J4": (44.96, 21.08, 180),         # OLED upside down, opening to the front: GND on the right
+    "J1": (48.61, 8.5, 90),            # GY-521 parts up, body towards the rear: VCC on the left
+    "J5": (49.29, 28.2, 270),          # ICM42688 standing on angled pins, parts facing the rear, names the front: VCC on the right
     "J16": (57.3, 31.48, 180),            # W25Q64 parts up, body towards the right edge: DI at the front
-    "J3": (7.19, 4.7, 90),             # HC-SR04 standing, transducers to the front: VCC on the left
+    "J3": (0.79, 5.0, 90),             # HC-SR04 standing, transducers to the front: VCC on the left
 }
 
 # name: (centre x, centre y, width, height, lowest point above the board, highest point)
@@ -49,28 +50,30 @@ BOXES = {
     "U1 rear row": (29.05, 48.82, 50.8, 2.54, 0, 8.5),
     "U1 front row": (29.05, 33.58, 50.8, 2.54, 0, 8.5),
     "SWD plug": (-4.45, 41.2, 14, 10.5, 12, 16),
-    "J1": (37.55, 18.4, 2.54, 20.32, 0, 8.5),
-    "GY-521": (44.05, 18.4, 16, 21, 11, 14.6),
-    "J5": (24.4, 28.2, 20.32, 2.54, 0, 8.5),
-    "ICM42688": (24.4, 26.8, 21.3, 5.34, 8.5, 23.2),   # 12.0 x 21.3 mm [seller]; standing: 1.3 header, pin, 1.3, 1.6 board, 1.2 joints
+    "J1": (57.5, 8.5, 20.32, 2.54, 0, 8.5),
+    "GY-521": (57.5, 15.0, 21, 16, 11, 14.6),
+    "J5": (40.4, 28.2, 20.32, 2.54, 0, 8.5),
+    "ICM42688": (40.4, 26.8, 21.3, 5.34, 8.5, 23.2),   # 12.0 x 21.3 mm [seller]; standing: 1.3 header, pin, 1.3, 1.6 board, 1.2 joints
     "J2 pads": (32.36, 15.0, 5.1, 15.24, 0, 5.2),
     "J2 body": (25.3, 15.0, 8.6, 15.24, 0, 5.2),
     "HC-05": (0.35, 15.0, 36.7, 16, 0.9, 8.5),         # lying, parts down, antenna 6 mm past the left edge; 39 mm with the header [ruler]
-    "J3": (11, 4.7, 10.16, 2.54, 0, 8.5),
-    "HC-SR04": (11, 4.1, 45, 3.6, 8.6, 31),
-    "HC-SR04 transducers": (11, -4.1, 43, 12.8, 10, 27),
-    "HC-SR04 view": (11, -40, 43, 59, 10, 27),
-    "J4": (57.25, 15.4, 10.16, 13.9, 0, 5.2),
-    "OLED": (57.25, 4.5, 27.4, 2.9, 2, 29.5),          # ends 1 mm past the right edge of the board, still over the deck
-    "OLED header": (57.25, 7.2, 10.16, 2.5, 2.5, 5.1),
-    "OLED view": (57.25, -30, 22, 66, 19, 29),
+    "J3": (4.6, 5.0, 10.16, 2.54, 0, 8.5),
+    "HC-SR04": (4.6, 4.4, 45, 3.6, 8.6, 31),
+    "HC-SR04 transducers": (4.6, -3.8, 43, 12.8, 10, 27),
+    "HC-SR04 view": (4.6, -40, 43, 59, 10, 27),
+    "J4": (41.15, 15.4, 10.16, 13.9, 0, 5.2),
+    "OLED": (41.15, 4.5, 27.4, 2.9, 2, 29.5),
+    "OLED header": (41.15, 7.2, 10.16, 2.5, 2.5, 5.1),
+    "OLED view": (41.15, -30, 22, 66, 19, 29),
     "W25Q64": (62.9, 37.83, 14.5, 16, 11, 14.6),
     "J16": (57.3, 37.83, 2.54, 15.24, 0, 8.5),
-    "J14 TEST": (66.3, 14.6, 5.08, 15.24, 0, 18),
-    "J15 UART": (38.7, 4.5, 7.62, 2.54, 0, 18),
-    "JP1": (9.7, 26.5, 4.6, 2.5, 0, 1),
+    "J14 TEST": (60.2, -6.9, 15.24, 5.08, 0, 18),
+    "J15 UART": (67.5, 1.5, 2.54, 7.62, 0, 18),
+    "J17 AUX": (38.85, -7.6, 25.4, 2.54, 0, 17),        # pin 1 on the left; jumper wires stay below the lit part of the display
+    "JP1": (26.5, 26.5, 4.6, 2.5, 0, 1),
     "JP2": (4.15, 55.6, 2.54, 5.08, 0, 11),
-    "J7 joints": (HEADER_X1 + 19.05, HEADER_Y, 40.64, 2.0, 0, 2),
+    "J18 joints": (57.74, 16.85, 4.24, 11.86, 0, 2),       # cut short
+    "J7 joints": (HEADER_X1 + 19.05, HEADER_Y, 40.64, 2.0, 0, 5.5),
 }
 # JST XH, top entry: 5.75 mm deep, 9.8 mm high with the plug in [JST]. Above that only the wires, which start 1.6 mm inside the ends.
 XH = {
@@ -95,6 +98,8 @@ def bottom_room(x0, y0, x1, y1):
     def over(a, b, c, d):
         return min(x1, c) - max(x0, a) > 0 and min(y1, d) - max(y0, b) > 0
     if over(HEADER_X1 - 1.6, -1.6, HEADER_X1 + 39.7, 1.6):
+        return 0
+    if over(54.9, 10.2, 60.6, 23.5):       # the J18 socket
         return 0
     if any(math.hypot(max(x0 - x, 0, x - x1), max(y0 - y, 0, y - y1)) < STANDOFF_R for x, y in HOLES.values()):
         return 0

@@ -11,12 +11,13 @@ from contract import PARTS
 LCSC, TAOBAO = "szlcsc.com", "Taobao"
 PIECES = {"U1": 2}        # two strips of that part
 BUY = {"C2060769": 3, "C12084": 2, "C14486": 5, "C2904229": 5, "C970684": 2, "C83852": 3, "C2297": 5}
-NOT_BOUGHT_BY_REF = ("J7", "JP1")   # J7 is in LOOSE, JP1 is copper
+NOT_BOUGHT_BY_REF = ("J7", "J18", "JP1")   # J7 and J18 are in LOOSE, JP1 is copper
 LOOSE = [
-    ("J7", "1x8 stacking socket, 8.5 mm body, 11 mm tails", "", 2, 3, TAOBAO, "cut the tails after soldering"),
+    ("J7", "1x8 stacking socket, 8.5 mm body, 11 mm tails", "", 2, 3, TAOBAO, "leave the tails on, they are the probe pins"),
+    ("J18", "1x5 stacking socket, 8.5 mm body, 11 mm tails", "", 2, 3, TAOBAO, "cut the tails to 2 mm after soldering"),
     ("", "M3x15 female-female standoff", "C551335", 4, 5, LCSC, "driver to main board"),
     ("", "M3x16 screw with spring washer", "", 4, 6, TAOBAO, "from below: lower deck, driver, standoff"),
-    ("", "M3x6 low button head screw", "", 4, 6, TAOBAO, "from above; the display hangs 2 mm over one of them"),
+    ("", "M3x6 screw", "", 4, 6, TAOBAO, "from above"),
     ("JP2", "2.54 mm jumper cap", "C100114", 1, 5, LCSC, ""),
     ("J10 J12", "XH 6-pin cable, 200 mm, same-side plugs", "C55554395", 2, 2, LCSC, "use one kind only, choose with a meter"),
     ("J10 J12", "XH 6-pin cable, 200 mm, opposite-side plugs", "C55554542", 2, 2, LCSC, "use one kind only, choose with a meter"),

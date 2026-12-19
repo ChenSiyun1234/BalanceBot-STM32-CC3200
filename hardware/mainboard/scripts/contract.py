@@ -25,6 +25,7 @@ PARTS = {
     "R2": ("10k", R8, "C17414", "mcu"),
     # MD220A and power
     "J7": ("MD220A", "mainboard:MD220A_Socket_1x16_Bottom", "C2905421", "power"),
+    "J18": ("MD220A POWER", "mainboard:MD220A_Power_2x05_Bottom", "", "power"),   # two 1x5 strips
     "D1": ("SS14", "Diode_SMD:D_SMA", "C83852", "power"),
     "C1": ("100uF 16V", "Capacitor_SMD:CP_Elec_6.3x5.4", "C970684", "power"),
     "C2": ("10uF", C8, "C5448891", "power"),
@@ -52,17 +53,19 @@ PARTS = {
     "J9": ("CAN", XH4, "C144395", "flash_can"),
     # test
     "J14": ("TEST", H % "2x06", "C492423", "test"),
+    "J17": ("AUX", H % "1x10", "C492409", "mcu"),
     "J15": ("UART", H % "1x03", "C49257", "test"),
 }
 
 NETS = {
     "GND": "U1.19 U1.39 U1.40 J1.2 J1.7 J2.4 J3.4 J4.1 J5.2 J7.6 C1.2 C2.2 C3.2 C4.2 C5.2 C6.2 "
            "D2.1 D3.1 J16.3 U3.2 C8.2 R13.2 D4.3 J8.1 J8.4 J9.1 J9.4 J15.1 "
-           "J14.6 J14.8 J14.10 J14.12",
-    "+5V": "J7.7 D1.2 J2.5 J3.1 C1.1 C2.1 R6.1",
-    "+3V3": "J7.8 J1.1 J4.2 J5.1 R2.1 C3.1 C4.1 R7.1 J16.6 R8.1 U3.3 C8.1",
+           "J14.6 J14.8 J14.10 J14.12 J17.1 J17.4 J17.7 "
+           "J18.2 J18.4 J18.6 J18.8 J18.10",
+    "+5V": "J7.7 J18.5 J18.7 J18.9 D1.2 J2.5 J3.1 C1.1 C2.1 R6.1",
+    "+3V3": "J7.8 J18.1 J18.3 J1.1 J4.2 J5.1 R2.1 C3.1 C4.1 R7.1 J16.6 R8.1 U3.3 C8.1",
     "MCU_5V": "D1.1 U1.18 C6.1",
-    "MCU_3V3": "U1.20 U1.38",
+    "MCU_3V3": "U1.20 U1.38 J17.10",
     "LED_5V": "R6.2 D2.2",
     "LED_3V3": "R7.2 D3.2",
     # motor driver
@@ -80,8 +83,8 @@ NETS = {
     "AIN2": "J7.15 U1.2",
     "PWMA": "J7.16 U1.5",
     # modules
-    "I2C_SCL": "U1.35 J1.3",
-    "I2C_SDA": "U1.36 J1.4",
+    "I2C_SCL": "U1.35 J1.3 J17.5",
+    "I2C_SDA": "U1.36 J1.4 J17.6",
     "GY521_INT": "J1.8 JP1.1",
     "IMU_INT": "JP1.2 U1.13 J14.3",
     "ICM_INT1": "J5.7 JP1.3",
@@ -101,7 +104,7 @@ NETS = {
     "SPI_MISO": "U1.31 J16.4 J5.5 J14.9",
     "FLASH_CS": "U1.22 R8.2 J16.5 J14.11",
     # CAN
-    "CAN_TX": "U1.17 U3.1",
+    "CAN_TX": "U1.17 U3.1 J17.8",
     "CAN_RX": "U1.16 U3.4 J14.4",
     "CAN_RS": "U3.8 R13.1",
     "CAN_H": "U3.7 D4.1 J8.2 J9.2 R14.1",
@@ -110,9 +113,10 @@ NETS = {
     # test
     "PROBE": "U1.12 J14.1",
     "UART_TX": "U1.6 J15.2",
+    "NRST": "U1.37 J17.9",
 }
 
-NC = "U1.21 U1.37 J1.5 J1.6 J2.1 J2.6 J5.8 J7.9 U3.5 J15.3".split()
+NC = "U1.21 J1.5 J1.6 J2.1 J2.6 J5.8 J7.9 U3.5 J15.3".split()
 
 NETS = {k: set(v.split()) for k, v in NETS.items()}
 
@@ -120,9 +124,9 @@ NETS = {k: set(v.split()) for k, v in NETS.items()}
 UNNAMED = {"LED_5V", "LED_3V3", "CAN_TERM", "CAN_RS", "SCK_MCU", "MOSI_MCU"}
 
 # Two identical motor channels. The connector pin order is the MD220A one, pin 1 on the square pad.
-for ch, (jd, jm, rs, u, cv, rf, cf), enc, adc in (
-    ("A", ("J10", "J11", "R15", "U4", "C9", "R16", "C10"), "E1", "U1.26"),
-    ("B", ("J12", "J13", "R17", "U5", "C11", "R18", "C12"), "E2", "U1.34"),
+for ch, (jd, jm, rs, u, cv, rf, cf), enc, adc, aux in (
+    ("A", ("J10", "J11", "R15", "U4", "C9", "R16", "C10"), "E1", "U1.26", "J17.2"),
+    ("B", ("J12", "J13", "R17", "U5", "C11", "R18", "C12"), "E2", "U1.34", "J17.3"),
 ):
     PARTS.update({
         jd: ("DRV " + ch, XH6, "C144397", "current"),
@@ -143,7 +147,7 @@ for ch, (jd, jm, rs, u, cv, rf, cf), enc, adc in (
         m + "ENCGND": {jd + ".5", jm + ".5"},
         m + "DRV2": {jd + ".6", jm + ".6"},
         "I%s_OUT" % ch: {u + ".5", rf + ".1"},
-        "I%s_ADC" % ch: {rf + ".2", cf + ".1", adc},
+        "I%s_ADC" % ch: {rf + ".2", cf + ".1", adc, aux},
     })
     NETS["MCU_3V3"] |= {u + ".6", u + ".7", cv + ".1"}
     NETS["GND"] |= {u + ".2", u + ".3", cv + ".2", cf + ".2"}

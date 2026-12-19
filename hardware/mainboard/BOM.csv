@@ -15,6 +15,7 @@ J10 J11 J12 J13,DRV A / MOT A / DRV B / MOT B,JST_XH_B6B-XH-A_1x06_P2.50mm_Verti
 J14,TEST,PinHeader_2x06_P2.54mm_Vertical,C492423,1,2,szlcsc.com,
 J15,UART,PinHeader_1x03_P2.54mm_Vertical,C49257,1,2,szlcsc.com,
 J16,W25Q64,PinSocket_1x06_P2.54mm_Vertical,C40877,1,2,szlcsc.com,
+J17,AUX,PinHeader_1x10_P2.54mm_Vertical,C492409,1,2,szlcsc.com,
 JP2,TERM,PinHeader_1x02_P2.54mm_Vertical,C492401,1,2,szlcsc.com,
 R1 R6 R7 R16 R18,1k,R_0805_2012Metric,C17513,5,10,szlcsc.com,
 R2 R3 R13,10k,R_0805_2012Metric,C17414,3,10,szlcsc.com,
@@ -25,10 +26,11 @@ R15 R17,25mR 2W,R_2512_6332Metric,C2904229,2,5,szlcsc.com,
 U1,BluePill,BluePill_Socket,C2905423,2,3,szlcsc.com,
 U3,SN65HVD230DR,SOIC-8_3.9x4.9mm_P1.27mm,C12084,1,2,szlcsc.com,
 U4 U5,INA240A1DR,SOIC-8_3.9x4.9mm_P1.27mm,C2060769,2,3,szlcsc.com,8800 in stock; none at DigiKey or Mouser
-J7,"1x8 stacking socket, 8.5 mm body, 11 mm tails",,,2,3,Taobao,cut the tails after soldering
+J7,"1x8 stacking socket, 8.5 mm body, 11 mm tails",,,2,3,Taobao,"leave the tails on, they are the probe pins"
+J18,"1x5 stacking socket, 8.5 mm body, 11 mm tails",,,2,3,Taobao,cut the tails to 2 mm after soldering
 ,M3x15 female-female standoff,,C551335,4,5,szlcsc.com,driver to main board
 ,M3x16 screw with spring washer,,,4,6,Taobao,"from below: lower deck, driver, standoff"
-,M3x6 low button head screw,,,4,6,Taobao,from above; the display hangs 2 mm over one of them
+,M3x6 screw,,,4,6,Taobao,from above
 JP2,2.54 mm jumper cap,,C100114,1,5,szlcsc.com,
 J10 J12,"XH 6-pin cable, 200 mm, same-side plugs",,C55554395,2,2,szlcsc.com,"use one kind only, choose with a meter"
 J10 J12,"XH 6-pin cable, 200 mm, opposite-side plugs",,C55554542,2,2,szlcsc.com,"use one kind only, choose with a meter"

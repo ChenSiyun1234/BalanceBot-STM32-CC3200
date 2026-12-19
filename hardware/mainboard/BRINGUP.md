@@ -14,13 +14,13 @@ None of this has been done yet; the board has not been built.
 The small parts are on the back and everything that plugs in is on the front. Solder the back first, while the board still lies flat.
 
 Four metal M3x15 standoffs on the driver's own holes. One M3x16 screw with a spring washer comes up through the lower deck and the
-driver into each standoff, one M3x6 screw goes in from above, so deck, driver and board are clamped together. The pins carry no load. Solder J7 last: plug the two long-tail sockets onto the driver, lower the board over
-the tails, tighten the screws in the loose holes, then solder and cut the tails. That way the header sets the position, not my measurements.
+driver into each standoff, one M3x6 screw goes in from above, so deck, driver and board are clamped together. The pins carry no load. Solder J7 and J18 last: plug the long-tail sockets onto the yellow and the red header of the driver, lower
+the board over the tails, tighten the screws in the loose holes, then solder. Cut the J18 tails to 2 mm, the GY-521 sits above them.
+Leave the J7 tails as they are: they stand 5 mm out of the front and make a row of probe pins. That way the header sets the position, not my measurements.
 Keep every joint under the board shorter than 2 mm; the tallest part on the driver is 11 mm high and the gap is 15 mm.
 
 The HC-05 lies flat, parts down, with its antenna about 6 mm past the left edge of the board. The display and the HC-SR04 stand up and
 face the front. The HC-05 and the display plug into the upper row of their two-row sockets; the lower row is not connected.
-The display hangs 2 mm above the front right screw, so use a low button head there.
 The GY-521 and the ICM42688 sit side by side and can both stay plugged in; JP1 picks whose interrupt the Blue Pill gets.
 The two CAN sockets are at the rear corners and are wired in parallel, so a second node can go on either one.
 The HC-SR04 covers the front left screw, so tighten that screw before plugging it in.
@@ -85,6 +85,26 @@ INT2. Mine is marked V1.2, so do these two checks before plugging it in.
 Datasheet DS-000347 rev 1.8: supply p. 13, SPI timing p. 16, SPI modes p. 65, maximum input voltage p. 19, INT_CONFIG p. 66, INT_CONFIG1 p. 86, WHO_AM_I p. 89,
 start-up mode p. 58, 4-wire default p. 94.
 
+## Where to measure what
+
+| Experiment | Signals | Where |
+|---|---|---|
+| Control loop period, jitter, run time | PROBE, IMU INT | J14 |
+| SPI flash and ICM42688, 1 kHz sampling | SCK, MOSI, MISO, both chip selects, INT | J14 |
+| Software, interrupt and DMA I2C compared | SCL, SDA, PROBE | J17, J14 |
+| IMU fault injection | short SDA to GND | J17 |
+| Motor current, current loop step response | IA, IB, 3V3A as reference | J17, scope |
+| Motor step response, system identification | PWM, direction, encoders, battery | J7 tails |
+| Fall shutdown: how long until the motors are off | STBY, PWM, PROBE | J7 tails, J14 |
+| Command to motor delay over CAN | CTX, CRX, PWM | J17, J14, J7 tails |
+| CAN bus levels, second node | CANH, CANL | J8, J9 |
+| Encoder simulation from outside | E1A to E2B, driver unplugged | J7 tails |
+| Reset and start-up behaviour | RST | J17 |
+| Log output | TX | J15 |
+
+Two limits. Only one pin is free for a timing probe; with the display unplugged PC14 and PC15 at J4 can serve as two slow ones.
+USART1 receive is not available, its pin selects the ICM42688. For a two-way serial link unplug the HC-05 and use USART2 at J2.
+
 ## Firmware changes
 
 | What | Now | On this board |
@@ -93,7 +113,7 @@ start-up mode p. 58, 4-wire default p. 94.
 | IMU interrupt | PA5, EXTI line 5 | PB5, still EXTI line 5, port B |
 | OLED | PB8 and PB9, powered from PB6 and PB7 | PC14 (SCL), PC15 (SDA), open drain, 2 MHz; remove the PB6 and PB7 outputs |
 | Timing probe | PA0 | PB4 |
-| IMU direction | body of the GY-521 towards the front | body towards the right, a quarter turn. `gyro_orientation` should become 0,-1,0, 1,0,0, 0,0,1; check that the pitch angle and the rate `gyro[1]` still follow the same tilt, wheels off the ground |
+| IMU direction | body of the GY-521 towards the front | body towards the rear, half a turn. `gyro_orientation` should become -1,0,0, 0,-1,0, 0,0,1; check that the pitch angle and the rate `gyro[1]` still have the same sign, wheels off the ground |
 | OLED image | normal | turned by 180 degrees, the display stands on its pins |
 | New IMU | none | ICM-42688-P on SPI1: chip select PA10, interrupt on PB5, falling edge |
 | Heartbeat LED | PC13 | remove before the flash module is fitted |

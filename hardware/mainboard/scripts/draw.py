@@ -45,7 +45,7 @@ def stock(lib, names):
 
 
 stock("Device", "R C C_Polarized D_Schottky LED")
-stock("Connector_Generic", "Conn_01x03 Conn_02x06_Odd_Even")
+stock("Connector_Generic", "Conn_01x03 Conn_01x10 Conn_02x05_Odd_Even Conn_02x06_Odd_Even")
 stock("Jumper", "SolderJumper_3_Bridged12 Jumper_2_Open")
 stock("Mechanical", "MountingHole")
 stock("Interface_CAN_LIN", "SN65HVD230")
@@ -319,6 +319,19 @@ for y,n in [(86,"SPI_SCK"),(90,"SPI_MOSI")]:
     wire((168,y),(180,y))
     label(n,168,y)
 
+wire((78,98),(84,98))
+label("NRST",78,98)
+part("J17",12,50,"Conn_01x10",mirror=True,text=(12,37,""))
+for i,n in enumerate(["GND","IA_ADC","IB_ADC","GND","I2C_SCL","I2C_SDA","GND","CAN_TX","NRST"]):
+    y = 42+2*i
+    if n=="GND":
+        wire((16,y),(31,y) if i==0 else dot(31,y))
+    else:
+        wire((16,y),(18,y))
+        label(n,18,y)
+wire((31,42),(31,62))
+supply(31,62,length=1)
+supply(16,60,"MCU_3V3",0,0)
 part("J2",204,108,"HC-05",text=(212,98,"left"))
 supply(204,98,"+5V",1)
 supply(204,118)
@@ -372,6 +385,17 @@ for y,r,shunt,n,out in [(106,"R3","C5","VBAT_DIV","VBAT_ADC")]:
     part(shunt,136,y+7)
     wire((136,y),(136,y+4))
     supply(136,y+10,length=1)
+part("J18",200,96,"Conn_02x05_Odd_Even",text=(201,85,""))
+for y,x in [(92,188),(94,188),(96,182),(98,182),(100,182)]:
+    wire((196,y),(x,y) if y in (92,100) else dot(x,y))
+    wire((206,y),(212,y) if y==92 else dot(212,y))
+wire((188,92),(188,94))
+wire((182,96),(182,100))
+wire((212,92),(212,100))
+supply(188,92,"+3V3",2)
+supply(182,96,"+5V",6)
+supply(212,100,length=2)
+note("Second plug into the driver: more power pins, better grip",164,114)
 for i in range(4):
     part(f"H{i+1}",26+24*i,141,text=(26+24*i,146,""))
 done()

@@ -1,4 +1,4 @@
-"""Write the four through-hole sockets and the mounting hole. Coordinates in mm, viewed from above."""
+"""Write the five through-hole sockets and the mounting hole. Coordinates in mm, viewed from above."""
 import math
 from pathlib import Path
 from contract import PARTS
@@ -42,6 +42,8 @@ def socket(ref, side, pins, bounds, spare=()):
 socket("U1","F",[(0,i*2.54) for i in range(20)]+[(15.24,i*2.54) for i in reversed(range(20))],
        (-3.63,-2.37,18.87,50.63))
 socket("J7","B",[(0,i*2.54) for i in range(16)],(-1.33,-1.33,1.33,39.43))
+# The driver's red power header: supply on the left, ground on the right, 3.3 V at the rear. Its rearmost row stays free.
+socket("J18","B",[(i%2*2.54,i//2*2.54) for i in range(10)],(-1.33,-1.33,3.87,11.49))
 # Two-row right-angle sockets, opening towards the top of the page. Only the upper row of contacts is used: it holds the
 # module 3.8 mm up, clear of the board. Its pads are the ones furthest from the opening; the other row has no number.
 # OLED: the display stands upside down with its glass facing out, so GND is on the left.
