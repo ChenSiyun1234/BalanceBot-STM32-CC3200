@@ -16,7 +16,6 @@ LOOSE = [
     ("J5 J6", "SparkFun 18020, LSM6DSO breakout", "1568-18020-ND", 1, 1, DIGIKEY, "807 in stock; solder 2.54 mm pin headers to it"),
     ("J7", "1x8 stacking socket, 8.5 mm body, 11 mm tails", "", 2, 3, TAOBAO, "cut the tails after soldering"),
     ("", "M3x15 female-female standoff", "C551335", 4, 5, LCSC, "driver to main board"),
-    ("", "M3 washer, 7 mm", "", 4, 10, TAOBAO, "over the 4.3 mm holes"),
     ("JP2", "2.54 mm jumper cap", "C100114", 1, 5, LCSC, ""),
     ("J10 J12", "XH 6-pin cable, 200 mm, same-side plugs", "C55554395", 2, 2, LCSC, "use one kind only, choose with a meter"),
     ("J10 J12", "XH 6-pin cable, 200 mm, opposite-side plugs", "C55554542", 2, 2, LCSC, "use one kind only, choose with a meter"),

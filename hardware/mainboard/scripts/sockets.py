@@ -49,14 +49,14 @@ def right_angle(ref, n, reverse):
 right_angle("J4",4,False)
 right_angle("J2",6,True)
 
-# Loose hole for an M3 screw. The circle is the washer.
-(folder/"Hole_M3_4.3mm.kicad_mod").write_text("""(footprint "Hole_M3_4.3mm" (version 20260206) (generator "sockets") (layer "F.Cu")
+# Loose hole for an M3 screw. The circle is the screw head, 6 mm.
+(folder/"Hole_M3_3.8mm.kicad_mod").write_text("""(footprint "Hole_M3_3.8mm" (version 20260206) (generator "sockets") (layer "F.Cu")
 (attr exclude_from_pos_files exclude_from_bom)
 (property "Reference" "REF**" (at 0 -4.8) (layer "F.SilkS") (effects (font (size 1 1) (thickness 0.15))))
-(property "Value" "Hole_M3_4.3mm" (at 0 5) (layer "F.Fab") (effects (font (size 1 1) (thickness 0.15))))
-(fp_circle (center 0 0) (end 3.5 0) (stroke (width 0.15) (type solid)) (fill no) (layer "Cmts.User"))
-(fp_circle (center 0 0) (end 3.75 0) (stroke (width 0.05) (type solid)) (fill no) (layer "F.CrtYd"))
-(fp_circle (center 0 0) (end 3.75 0) (stroke (width 0.05) (type solid)) (fill no) (layer "B.CrtYd"))
-(pad "" np_thru_hole circle (at 0 0) (size 4.3 4.3) (drill 4.3) (layers "*.Cu" "*.Mask"))
+(property "Value" "Hole_M3_3.8mm" (at 0 5) (layer "F.Fab") (effects (font (size 1 1) (thickness 0.15))))
+(fp_circle (center 0 0) (end 3 0) (stroke (width 0.15) (type solid)) (fill no) (layer "Cmts.User"))
+(fp_circle (center 0 0) (end 3.25 0) (stroke (width 0.05) (type solid)) (fill no) (layer "F.CrtYd"))
+(fp_circle (center 0 0) (end 3.25 0) (stroke (width 0.05) (type solid)) (fill no) (layer "B.CrtYd"))
+(pad "" np_thru_hole circle (at 0 0) (size 3.8 3.8) (drill 3.8) (layers "*.Cu" "*.Mask"))
 )
 """, encoding="utf8")

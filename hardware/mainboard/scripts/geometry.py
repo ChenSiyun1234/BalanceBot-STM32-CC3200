@@ -1,20 +1,19 @@
 """Mechanical data for the main board, in one place. Plain Python 3; run it to check the placement.
 
 Frame: origin on the lower left mounting hole of the MD220A, x right along the wheel axle, y towards its motor ports, mm,
-seen from above. KiCad page: X = 112 + x, Y = 153.5 - y, so the board's top left corner is (100, 100).
-Sources: [ruler] measured on the cart, about 0.5 mm, 2 mm for the long ones; [R3T] chassis manual; [photo] scaled from the
-manual's photos; [est] usual size of that part type.
+seen from above. KiCad page: X = 112 + x, Y = 159.5 - y, so the board's top left corner is (100, 100).
+Sources: [MD220A] its manual, page 4, a drawing to scale; [ruler] measured on the cart, about 0.5 mm, 2 mm for the long ones;
+[R3T] chassis manual; [est] usual size of that part type.
 """
 import itertools
 import math
 
-# The header finds its own place; the loose holes take up the difference. Change these two if it sits elsewhere.
-HEADER_X1 = 9.7           # pin 1 (E2A): 9.2 to 9.7 [ruler], 9.95 [photo]
-HEADER_Y = 0.0            # on the line through the two front screws, seen on the real board; 0 to 0.4 [photo]
-HOLE_DRILL = 4.3          # M3 screw in a 4.3 mm hole: 0.6 mm of play any way
+HEADER_X1 = 9.3           # pin 1 (E2A) [MD220A]; 9.4 [ruler]
+HEADER_Y = 0.0            # on the line through the two front screws [MD220A], and seen on the real board
+HOLE_DRILL = 3.8          # M3 screw, 0.35 mm of play any way
 
-HOLES = {"H1": (0, 0), "H2": (58, 0), "H3": (0, 49), "H4": (58, 49)}   # [ruler] and [R3T p6] agree
-OUTLINE = (-12.0, -16.5, 70.0, 53.5)                                    # 82 along the axle, 70 across
+HOLES = {"H1": (0, 0), "H2": (58, 0), "H3": (0, 49), "H4": (58, 49)}   # [MD220A]
+OUTLINE = (-12.0, -10.5, 70.0, 59.5)                                    # 82 along the axle, 70 across: flush with the deck
 CORNER_R = 3.0
 DECK = (-10.5, 59.5)      # both decks, 70 mm deep [R3T p4]
 MOTORS = (-23.5, 81.5)    # 105 mm clear between the motors [ruler]
@@ -22,58 +21,62 @@ MOTORS = (-23.5, 81.5)    # 105 mm clear between the motors [ruler]
 SPACER = 15.0             # driver to this board; two long-tail 1x8 sockets bridge it
 BOARD = 1.6
 DRIVER_TO_DECK = 55.0     # top of the driver to the underside of the upper deck [ruler]
-DRIVER_TOP = 5.0          # top of the driver above the lower deck: 60 [R3T p4] - 55
 TALLEST_DRIVER_PART = 11.0  # [ruler]
 LEAD = 1.8                # socket and XH tails below the board [est]
-WHEEL_R = 32.5            # [R3T p4]; the axle lies in the plane of the lower deck
 
-# ref: (pad 1 x, pad 1 y, KiCad rotation). At 0 a row runs to -y, at 90 to +x, at 180 to +y, at 270 to -x.
+# Tall parts on the driver, x0 y0 x1 y1 [MD220A]. Nothing on this board may hang lower than LEAD above them.
+DRIVER_PARTS = {
+    "DC jack": (-3.2, 31.1, 11.0, 40.8), "VIN": (-2.9, 18.3, 4.7, 29.0), "switch": (-6.6, 4.3, 4.7, 17.5),
+    "cap B": (14.9, 30.1, 23.6, 39.5), "cap A": (40.1, 30.1, 48.9, 39.5), "VOUT": (53.3, 29.8, 61.3, 40.8),
+    "5V 3V3 pins": (55.0, 10.4, 60.6, 26.0), "port B": (7.4, 44.5, 25.5, 52.5), "port A": (33.2, 44.5, 51.1, 52.5),
+}
+
+# ref: (pad 1 x, pad 1 y, KiCad rotation). At 0 a vertical socket runs to -y, at 90 to +x, at 180 to +y, at 270 to -x.
 PADS = {
-    "J7": (HEADER_X1, HEADER_Y, 90),   # on the bottom side; E2A is the left pin of the driver seen from above [R3T p6]
-    "U1": (45.63, 39.62, 270),         # USB end to the right, SWD pins to the left
-    "J1": (26.61, 4.0, 90),            # GY-521 parts up, body towards the rear: VCC on the left
-    "J16": (53.65, 42.8, 90),          # W25Q64 parts up, body towards the front: DI on the left
-    "J5": (14.75, -5.93, 270),         # LSM6DSO parts up: CS on the right of the front row
-    "J6": (2.05, 16.93, 90),           # and INT2 on the left of the rear row, 22.86 mm further back
-    "J3": (40.19, -5.6, 90),           # HC-SR04 standing, transducers to the front: VCC on the left
-    "J2": (5.65, -14.2, 90),           # HC-05 standing, parts to the front: STATE on the left
-    "J4": (33.69, 42.4, 0),            # OLED standing on its pins, glass to the rear: GND on the left; pads run to +x
+    "J7": (HEADER_X1, HEADER_Y, 90),   # on the bottom side; E2A is the left pin of the driver seen from above
+    "U1": (53.03, 48.82, 270),         # USB end to the right, SWD pins to the left
+    "J1": (37.89, 28.2, 270),          # GY-521 parts up, body towards the front, as on the breadboard: VCC on the right
+    "J5": (39.16, 25.5, 270),          # LSM6DSOX in the same place, one module at a time: VIN on the right
+    "J16": (57.3, 31.5, 180),            # W25Q64 parts up, body towards the right edge: DI at the front
+    "J3": (7.19, 4.7, 90),             # HC-SR04 standing, transducers to the front: VCC on the left
 }
 
 # name: (centre x, centre y, width, height, lowest point above the board, highest point)
 BOXES = {
-    "U1 Blue Pill": (21.5, 32, 53, 22.5, 11, 21.1),
-    "U1 rear row": (21.5, 39.62, 50.8, 2.54, 0, 8.5),
-    "U1 front row": (21.5, 24.38, 50.8, 2.54, 0, 8.5),
-    "SWD plug": (-12, 32, 14, 10.5, 12, 16),
-    "J3": (44, -5.6, 10.16, 2.54, 0, 8.5),
-    "HC-SR04": (44, -6.2, 45, 3.6, 8.6, 31),
-    "HC-SR04 transducers": (44, -14.2, 43, 13, 10, 27),
-    "HC-SR04 view": (44, -50, 43, 58.6, 10, 27),
-    "J2": (12, -14.2, 15.24, 2.54, 0, 8.5),
-    "HC-05": (12, -14.2, 16, 6, 8.6, 46.5),
-    "J4": (37.5, 46.78, 10.16, 11.3, 0, 3),
-    "OLED": (37.5, 55.5, 27, 3.8, -1, 27),
-    "LSM6DSO": (8.4, 5.5, 25.4, 25.4, 11, 15.6),
-    "J5": (8.4, -5.93, 15.24, 2.54, 0, 8.5),
-    "J6": (8.4, 16.93, 15.24, 2.54, 0, 8.5),
-    "GY-521": (35.5, 10.5, 21, 16, 11, 14.6),
-    "J1": (35.5, 4.0, 20.32, 2.54, 0, 8.5),
-    "W25Q64": (60, 37.2, 16, 14.5, 11, 14.6),
-    "J16": (60, 42.8, 15.24, 2.54, 0, 8.5),
-    "J10 DRV A": (60.2, 21, 17.4, 5.75, 0, 18),
-    "J11 MOT A": (60.2, 9, 17.4, 5.75, 0, 18),
-    "J12 DRV B": (14, 49.5, 17.4, 5.75, 0, 18),
-    "J13 MOT B": (-8.1, 13, 5.75, 17.4, 0, 18),
-    "J14 TEST": (58.6, 26.8, 20.32, 5.08, 0, 26),
-    "J15 UART": (27, 49.5, 7.62, 2.54, 0, 26),
-    "J8 CAN": (-4.8, -12.4, 12.4, 5.75, 0, 18),
-    "J9 CAN": (-8.1, -2.9, 5.75, 12.4, 0, 18),
-    "JP1": (23.1, 9, 2.5, 4.6, 0, 1),
-    "JP2": (-1.8, -7.0, 5.08, 2.54, 0, 9),
+    "U1 Blue Pill": (28.9, 41.2, 53, 22.5, 11, 21.1),
+    "U1 rear row": (28.9, 48.82, 50.8, 2.54, 0, 8.5),
+    "U1 front row": (28.9, 33.58, 50.8, 2.54, 0, 8.5),
+    "SWD plug": (-4.6, 41.2, 14, 10.5, 12, 16),
+    "J1": (29, 28.2, 20.32, 2.54, 0, 8.5),
+    "GY-521": (29, 21.7, 21, 16, 11, 14.6),
+    "J5": (29, 25.5, 22.86, 2.54, 0, 8.5),
+    "LSM6DSOX": (29, 19.15, 25.4, 17.78, 11, 15),
+    "J2 pads": (37.8, 15.75, 5.1, 15.24, 0, 5.2),
+    "J2 body": (30.0, 15.75, 8.6, 15.24, 0, 5.2),
+    "HC-05": (7.0, 15.75, 37.4, 16.5, 0.9, 8.5),
+    "J3": (11, 4.7, 10.16, 2.54, 0, 8.5),
+    "HC-SR04": (11, 4.1, 45, 3.6, 8.6, 31),
+    "HC-SR04 transducers": (11, -4.1, 43, 12.8, 10, 27),
+    "HC-SR04 view": (11, -40, 43, 59, 10, 27),
+    "J4": (47.9, 14.8, 10.16, 13.9, 0, 5.2),
+    "OLED": (47.9, 5.7, 27.4, 4.0, 2, 29.5),
+    "OLED view": (47.9, -30, 22, 67, 19, 29),
+    "W25Q64": (62.9, 37.85, 14.5, 16, 11, 14.6),
+    "J16": (57.3, 37.85, 2.54, 15.24, 0, 8.5),
+    "J12 DRV B": (14.8, 55.6, 17.4, 5.75, 0, 18),
+    "J10 DRV A": (43.2, 55.6, 17.4, 5.75, 0, 18),
+    "J13 MOT B": (-2.2, 26.9, 17.4, 5.75, 0, 18),
+    "J11 MOT A": (60.2, 26.9, 17.4, 5.75, 0, 18),
+    "J8 CAN": (54.7, -7.0, 12.4, 5.0, 0, 18),
+    "J9 CAN": (41.5, -7.0, 12.4, 5.0, 0, 18),
+    "J14 TEST": (66.3, 0.8, 5.08, 20.32, 0, 18),
+    "J15 UART": (67.5, 16.5, 2.54, 7.62, 0, 18),
+    "JP1": (14.2, 27.5, 4.6, 2.5, 0, 1),
+    "JP2": (36.5, -2.4, 2.54, 2.54, 0, 1),
     "J7 joints": (HEADER_X1 + 19.05, HEADER_Y, 40.64, 2.0, 0, 2),
 }
-OFF_BOARD = {"OLED", "SWD plug", "HC-SR04", "HC-SR04 transducers", "HC-SR04 view", "HC-05"}
+ONE_AT_A_TIME = [{"GY-521", "LSM6DSOX"}]
+OFF_BOARD = {"OLED", "OLED view", "W25Q64", "SWD plug", "HC-SR04", "HC-SR04 transducers", "HC-SR04 view", "HC-05"}
 
 
 def edges(b):
@@ -81,18 +84,13 @@ def edges(b):
     return x - w / 2, y - h / 2, x + w / 2, y + h / 2
 
 
-def floor_angle(y, h):
-    """Tilt in degrees at which a point y from the axle and h above it reaches the floor."""
-    r = math.hypot(y, h)
-    return math.degrees(math.acos(-WHEEL_R / r) - math.atan2(y, h)) if r > WHEEL_R else 180
-
-
 def main():
     bad = []
     for (a, A), (b, B) in itertools.combinations(BOXES.items(), 2):
         p, q = edges(A), edges(B)
         ox, oy = min(p[2], q[2]) - max(p[0], q[0]), min(p[3], q[3]) - max(p[1], q[1])
-        if min(ox, oy, min(A[5], B[5]) - max(A[4], B[4])) > 0.02 and not ("HC-SR04" in a and "HC-SR04" in b):
+        same = a.split()[0] == b.split()[0] or any({a, b} == pair for pair in ONE_AT_A_TIME)
+        if min(ox, oy, min(A[5], B[5]) - max(A[4], B[4])) > 0.02 and not same:
             bad.append("%s hits %s by %.1f x %.1f" % (a, b, ox, oy))
     for n, b in BOXES.items():
         e = edges(b)
@@ -105,27 +103,21 @@ def main():
         for h, (x, y) in HOLES.items():
             d = math.hypot(max(e[0] - x, 0, x - e[2]), max(e[1] - y, 0, y - e[3]))
             if b[4] < 4 and d < 3.5:
-                bad.append("%s is %.1f mm from the screw at %s, the head and washer need 3.5" % (n, d, h))
+                bad.append("%s is %.1f mm from the screw at %s, the head needs 3.5" % (n, d, h))
     room = DRIVER_TO_DECK - SPACER - BOARD
     under = {n: b[5] for n, b in BOXES.items() if edges(b)[1] < DECK[1] and edges(b)[3] > DECK[0] - 0.5}
     for n, top in under.items():
         if top > room - 3:
             bad.append("%s needs %.1f mm, there is %.1f under the upper deck" % (n, top, room))
-    mid, base = sum(DECK) / 2, DRIVER_TOP + SPACER
-    deck = floor_angle(DECK[1] - mid, 0)
     for n, b in BOXES.items():
-        if "view" not in n:
-            for y in edges(b)[1::2]:
-                for h in b[4:6]:
-                    a = floor_angle(abs(y - mid), base + BOARD + h)
-                    if a < deck + 1:
-                        bad.append("%s reaches the floor at %.0f degrees, the deck only at %.0f" % (n, a, deck))
+        e = edges(b)
+        if "view" not in n and (e[1] < DECK[0] - 0.02 or e[3] > DECK[1] + 0.02):
+            bad.append("%s sticks out past the deck" % n)
     print("\n".join(bad))
     print("board %.0f x %.0f mm, ERRORS: %d" % (OUTLINE[2] - OUTLINE[0], OUTLINE[3] - OUTLINE[1], len(bad)))
     print("joints clear the driver by %.1f mm" % (SPACER - LEAD - TALLEST_DRIVER_PART))
     top = max(under, key=under.get)
     print("under the upper deck: tallest is %s, %.1f of %.1f mm" % (top, under[top], room))
-    print("past the deck: %.1f mm at the front, %.1f at the rear" % (DECK[0] - OUTLINE[1], OUTLINE[3] - DECK[1]))
     return bool(bad)
 
 

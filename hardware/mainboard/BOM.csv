@@ -28,7 +28,6 @@ U4 U5,INA240A1DR,SOIC-8_3.9x4.9mm_P1.27mm,C2060769,2,3,szlcsc.com,8800 in stock;
 J5 J6,"SparkFun 18020, LSM6DSO breakout",,1568-18020-ND,1,1,digikey.cn,807 in stock; solder 2.54 mm pin headers to it
 J7,"1x8 stacking socket, 8.5 mm body, 11 mm tails",,,2,3,Taobao,cut the tails after soldering
 ,M3x15 female-female standoff,,C551335,4,5,szlcsc.com,driver to main board
-,"M3 washer, 7 mm",,,4,10,Taobao,over the 4.3 mm holes
 JP2,2.54 mm jumper cap,,C100114,1,5,szlcsc.com,
 J10 J12,"XH 6-pin cable, 200 mm, same-side plugs",,C55554395,2,2,szlcsc.com,"use one kind only, choose with a meter"
 J10 J12,"XH 6-pin cable, 200 mm, opposite-side plugs",,C55554542,2,2,szlcsc.com,"use one kind only, choose with a meter"
