@@ -45,7 +45,7 @@ def stock(lib, names):
 
 
 stock("Device", "R C C_Polarized D_Schottky LED")
-stock("Connector_Generic", "Conn_01x03 Conn_02x08_Odd_Even")
+stock("Connector_Generic", "Conn_01x03 Conn_02x06_Odd_Even")
 stock("Jumper", "SolderJumper_3_Bridged12 Jumper_2_Open")
 stock("Mechanical", "MountingHole")
 stock("Interface_CAN_LIN", "SN65HVD230")
@@ -377,15 +377,18 @@ for i in range(4):
 done()
 
 start("test")
-part("J14",92,72,"Conn_02x08_Odd_Even",text=(93,59,""))
-for i,n in enumerate(["PROBE","IMU_INT","SPI_SCK","SPI_MOSI","SPI_MISO","FLASH_CS","IMU_CS","CAN_RX"]):
-    y = 66+2*i
-    port(n,60,y)
-    wire((60,y),(88,y))
+part("J14",92,72,"Conn_02x06_Odd_Even",text=(93,61,""))
+for i,n in enumerate(["PROBE","IMU_INT","SPI_SCK","SPI_MOSI","SPI_MISO","FLASH_CS"]):
+    port(n,60,68+2*i)
+    wire((60,68+2*i),(88,68+2*i))
+for y,n in [(68,"IMU_CS"),(70,"CAN_RX")]:
+    wire((98,y),(124,y))
+    port(n,124,y,0)
+for y in (72,74,76,78):
     wire((98,y),(110,y))
-    if i:
+    if y > 72:
         wire((110,y-2),dot(110,y))
-supply(110,80,length=8)
+supply(110,78,length=8)
 part("J15",182,72,"Conn_01x03",text=(182,60,""))
 wire((178,70),(156,70))
 supply(156,70)

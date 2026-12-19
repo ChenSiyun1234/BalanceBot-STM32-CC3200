@@ -35,8 +35,10 @@ DRIVER_PARTS = {
 PADS = {
     "J7": (HEADER_X1, HEADER_Y, 90),   # on the bottom side; E2A is the left pin of the driver seen from above
     "U1": (53.18, 48.82, 270),         # USB end to the right, SWD pins to the left
-    "J1": (26.49, 28.2, 270),          # GY-521 parts up, body towards the front, as on the breadboard: VCC on the right
-    "J5": (31.11, 28.2, 90),           # ICM42688 parts down, names up, body towards the front: VCC on the left
+    "J2": (34.23, 21.35, 90),          # HC-05 lying, opening to the left: STATE at the rear
+    "J4": (61.36, 21.08, 180),         # OLED upside down, opening to the front: GND on the right
+    "J1": (37.85, 27.29, 0),           # GY-521 parts up, body towards the right: VCC at the rear
+    "J5": (33.29, 28.2, 270),          # ICM42688 standing on angled pins, parts facing the rear, names the front: VCC on the right
     "J16": (57.3, 31.48, 180),            # W25Q64 parts up, body towards the right edge: DI at the front
     "J3": (7.19, 4.7, 90),             # HC-SR04 standing, transducers to the front: VCC on the left
 }
@@ -47,25 +49,26 @@ BOXES = {
     "U1 rear row": (29.05, 48.82, 50.8, 2.54, 0, 8.5),
     "U1 front row": (29.05, 33.58, 50.8, 2.54, 0, 8.5),
     "SWD plug": (-4.45, 41.2, 14, 10.5, 12, 16),
-    "J1": (17.6, 28.2, 20.32, 2.54, 0, 8.5),
-    "GY-521": (17.6, 21.7, 21, 16, 11, 14.6),
-    "J5": (40.0, 28.2, 20.32, 2.54, 0, 8.5),
-    "ICM42688": (40.0, 23.6, 21.3, 12, 9.8, 12.6),     # 12.0 x 21.3 mm, pins 1.4 mm from the long edge [seller drawing]
-    "J2 pads": (37.8, 15.15, 5.1, 15.24, 0, 5.2),
-    "J2 body": (30.0, 15.15, 8.6, 15.24, 0, 5.2),
-    "HC-05": (7.0, 15.15, 37.4, 16.5, 0.9, 8.5),
+    "J1": (37.85, 18.4, 2.54, 20.32, 0, 8.5),
+    "GY-521": (44.35, 18.4, 16, 21, 11, 14.6),
+    "J5": (24.4, 28.2, 20.32, 2.54, 0, 8.5),
+    "ICM42688": (24.4, 26.8, 21.3, 5.34, 8.5, 23.2),   # 12.0 x 21.3 mm [seller]; standing: 1.3 header, pin, 1.3, 1.6 board, 1.2 joints
+    "J2 pads": (32.96, 15.0, 5.1, 15.24, 0, 5.2),
+    "J2 body": (25.9, 15.0, 8.6, 15.24, 0, 5.2),
+    "HC-05": (0.65, 15.0, 37.3, 16, 0.9, 8.5),         # lying, parts down, antenna 6 mm past the left edge; 2.3 mm of header before the socket [est]
     "J3": (11, 4.7, 10.16, 2.54, 0, 8.5),
     "HC-SR04": (11, 4.1, 45, 3.6, 8.6, 31),
     "HC-SR04 transducers": (11, -4.1, 43, 12.8, 10, 27),
     "HC-SR04 view": (11, -40, 43, 59, 10, 27),
-    "J4": (47.9, 14.6, 10.16, 13.9, 0, 5.2),
-    "OLED": (47.9, 5.5, 27.4, 4.0, 2, 29.5),
-    "OLED view": (47.9, -30, 22, 67, 19, 29),
+    "J4": (57.55, 15.4, 10.16, 13.9, 0, 5.2),
+    "OLED": (57.55, 4.5, 27.4, 2.9, 2, 29.5),          # ends 1.3 mm past the right edge of the board, still over the deck
+    "OLED header": (57.55, 7.2, 10.16, 2.5, 2.5, 5.1),
+    "OLED view": (57.55, -30, 22, 66, 19, 29),
     "W25Q64": (62.9, 37.83, 14.5, 16, 11, 14.6),
     "J16": (57.3, 37.83, 2.54, 15.24, 0, 8.5),
-    "J14 TEST": (66.3, 0.8, 5.08, 20.32, 0, 18),
-    "J15 UART": (67.5, 16.5, 2.54, 7.62, 0, 18),
-    "JP1": (31.5, 25.1, 4.6, 2.5, 0, 1),
+    "J14 TEST": (66.3, 14.6, 5.08, 15.24, 0, 18),
+    "J15 UART": (38.7, 4.5, 7.62, 2.54, 0, 18),
+    "JP1": (9.7, 26.5, 4.6, 2.5, 0, 1),
     "JP2": (4.15, 55.6, 2.54, 5.08, 0, 11),
     "J7 joints": (HEADER_X1 + 19.05, HEADER_Y, 40.64, 2.0, 0, 2),
 }
@@ -79,7 +82,7 @@ for name, (x, y, n) in XH.items():
     BOXES[name] = (x, y, 2.5 * (n - 1) + 4.9, 5.75, 0, 9.8)
     BOXES[name.split()[0] + " wires"] = (x, y, 2.5 * (n - 1) + 1.8, 3, 9.8, 18)
 
-OFF_BOARD = {"OLED", "OLED view", "W25Q64", "SWD plug", "HC-SR04", "HC-SR04 transducers", "HC-SR04 view", "HC-05"}
+OFF_BOARD = {"OLED", "OLED view", "OLED header", "W25Q64", "SWD plug", "HC-SR04", "HC-SR04 transducers", "HC-SR04 view", "HC-05"}
 
 
 def edges(b):
@@ -124,8 +127,9 @@ def main():
             bad.append("%s is within 3 mm of a motor" % n)
         for h, (x, y) in HOLES.items():
             d = math.hypot(max(e[0] - x, 0, x - e[2]), max(e[1] - y, 0, y - e[3]))
-            if b[4] < 4 and d < 3.5:
-                bad.append("%s is %.1f mm from the screw at %s, the head needs 3.5" % (n, d, h))
+            need = 3.5 if b[4] < 1.7 else 3.0        # 1.7: a low button head, used where a module hangs close above
+            if b[4] < 4 and d < need:
+                bad.append("%s is %.1f mm from the screw at %s, the head needs %.1f" % (n, d, h, need))
     room = DRIVER_TO_DECK - SPACER - BOARD
     under = {n: b[5] for n, b in BOXES.items() if edges(b)[1] < DECK[1] and edges(b)[3] > DECK[0] - 0.5}
     for n, top in under.items():

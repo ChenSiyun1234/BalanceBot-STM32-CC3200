@@ -15,8 +15,9 @@ Four M3x15 standoffs on the driver's own holes. Solder J7 last: plug the two lon
 the tails, tighten the screws in the loose holes, then solder and cut the tails. That way the header sets the position, not my measurements.
 Keep every joint under the board shorter than 2 mm; the tallest part on the driver is 11 mm high and the gap is 15 mm.
 
-The HC-05 lies flat, parts down, with its antenna over the left edge of the board. The display and the HC-SR04 stand up and face the
-front. The HC-05 and the display plug into the upper row of their two-row sockets; the lower row is not connected.
+The HC-05 lies flat, parts down, with its antenna about 6 mm past the left edge of the board. The display and the HC-SR04 stand up and
+face the front. The HC-05 and the display plug into the upper row of their two-row sockets; the lower row is not connected.
+The display hangs 2 mm above the front right screw, so use a low button head there.
 The GY-521 and the ICM42688 sit side by side and can both stay plugged in; JP1 picks whose interrupt the Blue Pill gets.
 The two CAN sockets are at the rear corners and are wired in parallel, so a second node can go on either one.
 The HC-SR04 covers the front left screw, so tighten that screw before plugging it in.
@@ -66,8 +67,8 @@ J5 takes the 1x8 ICM42688 module. The pin order comes from the seller's drawings
 INT2. Mine is marked V1.2, so do these two checks before plugging it in.
 
 - Read the names printed on the back of the module against the names at J5.
-- Look at which side the long pins are on. In the seller's pictures they are on the component side, so the module sits parts down
-  with the names facing up. With the pins on the other side its body points the other way and can hit its neighbour.
+- Solder an angled header on the component side, so that the module stands up with its names facing the front and pin 1 (VCC) on the
+  right. An angled header on the other side reverses the pin order and puts 3.3 V on INT2.
 
 1. J5 pin 1 gets 3.3 V, although the module is sold for 3.3 to 5 V. The module appears to have its own small regulator, but with 3.3 V
    at the input no signal pin can rise above 3.3 V even if it does not. PB5 and the SPI pins of the Blue Pill do not accept 5 V.
@@ -89,11 +90,12 @@ start-up mode p. 58, 4-wire default p. 94.
 | IMU interrupt | PA5, EXTI line 5 | PB5, still EXTI line 5, port B |
 | OLED | PB8 and PB9, powered from PB6 and PB7 | PC14 (SCL), PC15 (SDA), open drain, 2 MHz; remove the PB6 and PB7 outputs |
 | Timing probe | PA0 | PB4 |
+| IMU direction | body of the GY-521 towards the front | body towards the right, a quarter turn. `gyro_orientation` should become 0,-1,0, 1,0,0, 0,0,1; check that the pitch angle and the rate `gyro[1]` still follow the same tilt, wheels off the ground |
 | OLED image | normal | turned by 180 degrees, the display stands on its pins |
 | New IMU | none | ICM-42688-P on SPI1: chip select PA10, interrupt on PB5, falling edge |
 | Heartbeat LED | PC13 | remove before the flash module is fitted |
 
-The first three are enough to balance. Encoder 2 moved because PB5 is not 5 V tolerant (DS5319, table 5) and the encoder signal is 5 V.
+The first three and the IMU direction are enough to balance. Encoder 2 moved because PB5 is not 5 V tolerant (DS5319, table 5) and the encoder signal is 5 V.
 
 ## Levels on the motor driver pins
 
