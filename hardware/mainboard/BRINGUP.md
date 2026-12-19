@@ -7,11 +7,11 @@ None of this has been done yet; the board has not been built.
 
 1. Cut the MD220A power. Check for shorts with a meter: 5V to GND, 3V3 to GND, 5V to 3V3, and the Blue Pill 3.3 pin to 3V3.
    The last pair are separate supplies and must not be connected.
-2. Never run the breadboard firmware on this board. It drives PB6 low as the OLED ground, and PB6 is now the IMU interrupt.
+2. Never run the breadboard firmware on this board. It drives PB6 and PB7 as the OLED supply, and those pins now carry the second encoder.
 
 ## Step 1: balance with the modules I already have
 
-Solder: J7 (bottom side), the Blue Pill sockets, J1 to J4, J15, JP1, R1, R4, R5, D1, C1 to C4, C6, R6, R7, D2, D3.
+Solder: J7 (bottom side), the Blue Pill sockets, J1 to J4, J15, JP1, R1, D1, C1 to C4, C6, R6, R7, D2, D3.
 
 Leave out: flash, CAN, current sensing, LSM6DSO sockets. The motor cables go straight to the MD220A, as today.
 
@@ -27,8 +27,9 @@ take the ratio from that. Check with a meter that the pin stays under 3.3 V on a
 
 ## Step 3: flash
 
-Solder U2, C7, R8 to R12. Read the JEDEC ID first. The PC13 LED lights while the chip is selected,
-so the heartbeat blink has to go before the flash is fitted.
+Solder J16, R8, R11 and R12, then plug in the W25Q64 module. Its header is DI, CLK, GND, DO, CS, VCC; check the names on the module
+against the board before switching on. Read the JEDEC ID first. The PC13 LED lights while the chip is selected, so the heartbeat blink
+has to go before the module is plugged in.
 
 ## Step 4: CAN
 
@@ -52,12 +53,13 @@ Fit J5, J6, R2. Read WHO_AM_I, then move JP1 to LSM once the driver works.
 
 | What | Now | On this board |
 |---|---|---|
-| IMU interrupt | PA5, EXTI line 5 | PB6, EXTI line 6, same EXTI9_5 handler |
+| Encoder 2 | PB4 and PB5, TIM3 with partial remap | PB6 and PB7, TIM4 without remap |
+| IMU interrupt | PA5, EXTI line 5 | PB5, still EXTI line 5, port B |
 | OLED | PB8 and PB9, powered from PB6 and PB7 | PC14 (SCL), PC15 (SDA), open drain, 2 MHz; remove the PB6 and PB7 outputs |
-| Timing probe | PA0 | PB7 |
-| Heartbeat LED | PC13 | remove before the flash is fitted |
+| Timing probe | PA0 | PB4 |
+| Heartbeat LED | PC13 | remove before the flash module is fitted |
 
-The first two are enough to balance.
+The first three are enough to balance. Encoder 2 moved because PB5 is not 5 V tolerant (DS5319, table 5) and the encoder signal is 5 V.
 
 ## USB only, battery off
 

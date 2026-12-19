@@ -18,7 +18,7 @@ PARTS = {
     "J1": ("GY-521", S % 8, "C54876730", "mcu"),
     "J2": ("HC-05", S % 6, "C40877", "mcu"),
     "J3": ("HC-SR04", S % 4, "C54876726", "mcu"),
-    "J4": ("OLED", S % 4, "C54876726", "mcu"),
+    "J4": ("OLED", "mainboard:OLED_Socket_1x04_RightAngle", "", "mcu"),
     "J5": ("LSM6DSO SPI", S % 6, "C40877", "mcu"),
     "J6": ("LSM6DSO INT", S % 6, "C40877", "mcu"),
     "JP1": ("INT SEL", H % "1x03", "C49257", "mcu"),
@@ -34,18 +34,13 @@ PARTS = {
     "C5": ("100nF", C8, "C49678", "power"),
     "C6": ("10uF", C8, "C5448891", "power"),
     "R3": ("10k", R8, "C17414", "power"),
-    "R4": ("10k", R8, "C17414", "power"),
-    "R5": ("20k", R8, "C4328", "power"),
     "R6": ("1k", R8, "C17513", "power"),
     "R7": ("1k", R8, "C17513", "power"),
     "D2": ("5V", LED, "C2297", "power"),
     "D3": ("3V3", LED, "C2297", "power"),
     # flash and CAN
-    "U2": ("W25Q64JVSSIQ", "Package_SO:SOIC-8_5.3x5.3mm_P1.27mm", "C179171", "flash_can"),
-    "C7": ("100nF", C8, "C49678", "flash_can"),
+    "J16": ("W25Q64", S % 6, "C40877", "flash_can"),
     "R8": ("100k", R8, "C149504", "flash_can"),
-    "R9": ("10k", R8, "C17414", "flash_can"),
-    "R10": ("10k", R8, "C17414", "flash_can"),
     "R11": ("33R", R8, "C17634", "flash_can"),
     "R12": ("33R", R8, "C17634", "flash_can"),
     "U3": ("SN65HVD230DR", SO8, "C12084", "flash_can"),
@@ -62,19 +57,18 @@ PARTS = {
 }
 
 NETS = {
-    "GND": "U1.19 U1.39 U1.40 J1.2 J1.7 J2.4 J3.4 J4.1 J5.6 J7.6 C1.2 C2.2 C3.2 C4.2 C5.2 C6.2 R5.2 "
-           "D2.1 D3.1 U2.4 C7.2 U3.2 C8.2 R13.2 D4.3 J8.1 J8.4 J9.1 J9.4 J15.1 "
+    "GND": "U1.19 U1.39 U1.40 J1.2 J1.7 J2.4 J3.4 J4.1 J5.6 J7.6 C1.2 C2.2 C3.2 C4.2 C5.2 C6.2 "
+           "D2.1 D3.1 J16.3 U3.2 C8.2 R13.2 D4.3 J8.1 J8.4 J9.1 J9.4 J15.1 "
            "J14.2 J14.4 J14.6 J14.8 J14.10 J14.12 J14.14 J14.16",
     "+5V": "J7.7 D1.2 J2.5 J3.1 C1.1 C2.1 R6.1",
-    "+3V3": "J7.8 J1.1 J4.2 J5.5 R2.1 C3.1 C4.1 R7.1 U2.8 C7.1 R8.1 R9.1 R10.1 U3.3 C8.1",
+    "+3V3": "J7.8 J1.1 J4.2 J5.5 R2.1 C3.1 C4.1 R7.1 J16.6 R8.1 U3.3 C8.1",
     "MCU_5V": "D1.1 U1.18 C6.1",
     "MCU_3V3": "U1.20 U1.38",
     "LED_5V": "R6.2 D2.2",
     "LED_3V3": "R7.2 D3.2",
     # motor driver
-    "E2A": "J7.1 U1.12",
-    "E2B_5V": "J7.2 R4.1",
-    "E2B": "R4.2 R5.1 U1.13",
+    "E2A": "J7.1 U1.14",
+    "E2B": "J7.2 U1.15",
     "E1A": "J7.3 U1.10",
     "E1B": "J7.4 U1.11",
     "VBAT_DIV": "J7.5 R3.1",
@@ -90,7 +84,7 @@ NETS = {
     "I2C_SCL": "U1.35 J1.3",
     "I2C_SDA": "U1.36 J1.4",
     "GY521_INT": "J1.8 JP1.1",
-    "IMU_INT": "JP1.2 U1.14 J14.3",
+    "IMU_INT": "JP1.2 U1.13 J14.3",
     "LSM_INT1": "J6.2 JP1.3",
     "BT_TX": "U1.27 R1.1",
     "BT_RXD": "R1.2 J2.2",
@@ -103,12 +97,10 @@ NETS = {
     # SPI1
     "SCK_MCU": "U1.30 R11.1",
     "MOSI_MCU": "U1.32 R12.1",
-    "SPI_SCK": "R11.2 U2.6 J5.3 J14.5",
-    "SPI_MOSI": "R12.2 U2.5 J5.4 J14.7",
-    "SPI_MISO": "U1.31 U2.2 J5.2 J14.9",
-    "FLASH_CS": "U1.22 R8.2 U2.1 J14.11",
-    "FLASH_WP": "U2.3 R9.2",
-    "FLASH_HOLD": "U2.7 R10.2",
+    "SPI_SCK": "R11.2 J16.2 J5.3 J14.5",
+    "SPI_MOSI": "R12.2 J16.1 J5.4 J14.7",
+    "SPI_MISO": "U1.31 J16.4 J5.2 J14.9",
+    "FLASH_CS": "U1.22 R8.2 J16.5 J14.11",
     # CAN
     "CAN_TX": "U1.17 U3.1",
     "CAN_RX": "U1.16 U3.4 J14.15",
@@ -117,7 +109,7 @@ NETS = {
     "CAN_L": "U3.6 D4.2 J8.3 J9.3 JP2.2",
     "CAN_TERM": "R14.2 JP2.1",
     # test
-    "PROBE": "U1.15 J14.1",
+    "PROBE": "U1.12 J14.1",
     "UART_TX": "U1.6 J15.2",
 }
 

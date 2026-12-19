@@ -15,16 +15,16 @@ MD220A = "E2A E2B E1A E1B ADC GND 5V 3V3 - PWMB BIN2 BIN1 STBY AIN1 AIN2 PWMA".s
 MODULES = {
     "J1": "VCC GND SCL SDA XDA XCL AD0 INT", "J2": "STATE RXD TXD GND VCC EN",
     "J3": "VCC TRIG ECHO GND", "J4": "GND VCC SCL SDA", "J5": "CS SDO SCL SDA 3V3 GND",
-    "J6": "INT2 INT1 OCS SCX SDX SDO_AUX",
+    "J6": "INT2 INT1 OCS SCX SDX SDO_AUX", "J16": "DI CLK GND DO CS VCC",
 }
 # Firmware pin -> places it has to reach, through series resistors or the jumper where there is one.
 FIRMWARE = {
     "A2": "J2.RXD", "A3": "J2.TXD", "A4": "J7.STBY", "A8": "J7.PWMA", "A9": "J15.2", "A11": "J7.PWMB",
-    "A12": "J3.ECHO", "A15": "J7.E1A", "B3": "J7.E1B", "B4": "J7.E2A", "B5": "J7.E2B", "B0": "J3.TRIG",
+    "A12": "J3.ECHO", "A15": "J7.E1A", "B3": "J7.E1B", "B6": "J7.E2A", "B7": "J7.E2B", "B0": "J3.TRIG",
     "B10": "J1.SCL", "B11": "J1.SDA", "B12": "J7.AIN1", "B13": "J7.AIN2", "B14": "J7.BIN1", "B15": "J7.BIN2",
-    "B6": "J1.INT J6.INT1 J14.3", "C14": "J4.SCL", "C15": "J4.SDA", "B7": "J14.1", "A0": "J7.ADC",
-    "A1": "U4.5", "B1": "U5.5", "A5": "U2.6 J5.SCL", "A6": "U2.2 J5.SDO", "A7": "U2.5 J5.SDA",
-    "C13": "U2.1", "A10": "J5.CS", "B8": "U3.4", "B9": "U3.1",
+    "B5": "J1.INT J6.INT1 J14.3", "C14": "J4.SCL", "C15": "J4.SDA", "B4": "J14.1", "A0": "J7.ADC",
+    "A1": "U4.5", "B1": "U5.5", "A5": "J16.CLK J5.SCL", "A6": "J16.DO J5.SDO", "A7": "J16.DI J5.SDA",
+    "C13": "J16.CS", "A10": "J5.CS", "B8": "U3.4", "B9": "U3.1",
 }
 FT = set("A8 A9 A10 A11 A12 A13 A14 A15 B3 B4 B6 B7 B8 B9 B10 B11 B12 B13 B14 B15".split())  # DS5319 table 5
 FIVE_VOLT = ["J7.1", "J7.2", "J7.3", "J7.4", "J3.3"]
