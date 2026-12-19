@@ -15,8 +15,13 @@ def socket(ref, side, pins, bounds):
         mirror = "(justify mirror)" if side=="B" else ""
         data.append(f'(property "{field}" "{value}" (at {mid} {row:.2f}) (layer "{side}.{layer}") '
                     f'(effects (font (size 1 1) (thickness 0.15)) {mirror}))')
-    for layer,width,gap in [("SilkS",0.15,0),("Fab",0.1,0),("CrtYd",0.05,0.5)]:
-        data.append(f'(fp_rect (start {x-gap:.3f} {y-gap:.3f}) (end {r+gap:.3f} {b+gap:.3f}) '
+    areas = [("SilkS",0.15,x,y,r,b),("Fab",0.1,x,y,r,b)]
+    if ref=="U1":  # the module sits 11 mm up, only its two socket rows take board space
+        areas += [("CrtYd",0.05,c-1.77,-1.77,c+1.77,50.03) for c in (0,15.24)]
+    else:
+        areas += [("CrtYd",0.05,x-0.5,y-0.5,r+0.5,b+0.5)]
+    for layer,width,left,top,right,low in areas:
+        data.append(f'(fp_rect (start {left:.3f} {top:.3f}) (end {right:.3f} {low:.3f}) '
                     f'(stroke (width {width}) (type solid)) (fill no) (layer "{side}.{layer}"))')
     if ref=="U1":
         data += ['(fp_rect (start 3.62 -2.37) (end 11.62 3.63) (stroke (width 0.15) (type solid)) (fill no) (layer "F.SilkS"))',

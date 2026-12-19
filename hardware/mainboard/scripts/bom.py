@@ -39,7 +39,7 @@ def main():
         for code, parts in sorted(rows.items(), key=lambda kv: min(key(p[0]) for p in kv[1])):
             refs = sorted((p[0] for p in parts), key=key)
             n = sum(PIECES.get(r, 1) for r in refs)
-            plug = refs[0][0] in "UJ" and "Pin" in parts[0][2] + "Pin" * (refs[0] == "U1") or "JST" in parts[0][2] or refs[0].startswith("JP")
+            plug = any(word in parts[0][2] for word in ("Pin", "Socket", "JST"))
             buy = BUY.get(code, n + 1 if plug else max(10, 2 * n))
             w.writerow([" ".join(refs), " / ".join(dict.fromkeys(p[1] for p in parts)), parts[0][2], code, n, buy,
                         TAOBAO if plug else LCSC, "no stock at DigiKey or Mouser" if code == "C2060769" else ""])
