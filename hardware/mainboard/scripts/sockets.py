@@ -1,4 +1,4 @@
-"""Write the three through-hole sockets. Coordinates in mm, viewed from above."""
+"""Write the three through-hole sockets and the mounting slot. Coordinates in mm, viewed from above."""
 from pathlib import Path
 from contract import PARTS
 
@@ -33,3 +33,15 @@ socket("J7","B",[(0,i*2.54) for i in range(16)],(-1.33,-1.33,1.33,39.43))
 # Right-angle socket, opening away from the pads. Numbered left to right, the reverse of the stock part,
 # because the display stands upside down with its glass facing out.
 socket("J4","F",[(i*2.54,0) for i in range(4)],(-1.27,-10.03,8.89,1.27))
+
+# Slot for an M3 screw, long side along y. The circle is the washer.
+(folder/"Slot_M3_4.3x6.0mm.kicad_mod").write_text("""(footprint "Slot_M3_4.3x6.0mm" (version 20260206) (generator "sockets") (layer "F.Cu")
+(attr exclude_from_pos_files exclude_from_bom)
+(property "Reference" "REF**" (at 0 -4.8) (layer "F.SilkS") (effects (font (size 1 1) (thickness 0.15))))
+(property "Value" "Slot_M3_4.3x6.0mm" (at 0 5) (layer "F.Fab") (effects (font (size 1 1) (thickness 0.15))))
+(fp_circle (center 0 0) (end 3.5 0) (stroke (width 0.15) (type solid)) (fill no) (layer "Cmts.User"))
+(fp_rect (start -3.75 -4.6) (end 3.75 4.6) (stroke (width 0.05) (type solid)) (fill no) (layer "F.CrtYd"))
+(fp_rect (start -3.75 -4.6) (end 3.75 4.6) (stroke (width 0.05) (type solid)) (fill no) (layer "B.CrtYd"))
+(pad "" np_thru_hole oval (at 0 0) (size 4.3 6) (drill oval 4.3 6) (layers "*.Cu" "*.Mask"))
+)
+""", encoding="utf8")

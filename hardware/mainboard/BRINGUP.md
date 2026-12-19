@@ -9,6 +9,12 @@ None of this has been done yet; the board has not been built.
    The last pair are separate supplies and must not be connected.
 2. Never run the breadboard firmware on this board. It drives PB6 and PB7 as the OLED supply, and those pins now carry the second encoder.
 
+## Mounting
+
+Four M3x15 standoffs on the driver's own holes. Solder J7 last: plug the two long-tail sockets onto the driver, lower the board over
+the tails, tighten the screws in the slots, then solder and cut the tails. That way the header sets the position, not my measurements.
+Keep every joint under the board shorter than 2 mm; the tallest part on the driver is 11 mm high and the gap is 15 mm.
+
 ## Step 1: balance with the modules I already have
 
 Solder: J7 (bottom side), the Blue Pill sockets, J1 to J4, J15, R1, D1, C1 to C4, C6, R6, R7, D2, D3.
@@ -59,6 +65,8 @@ Fit J5, J6, R2. Read WHO_AM_I. Once the driver works, cut the GY side of JP1 and
 | IMU interrupt | PA5, EXTI line 5 | PB5, still EXTI line 5, port B |
 | OLED | PB8 and PB9, powered from PB6 and PB7 | PC14 (SCL), PC15 (SDA), open drain, 2 MHz; remove the PB6 and PB7 outputs |
 | Timing probe | PA0 | PB4 |
+| IMU direction | pins towards the rear | pins towards the front, so pitch and roll change sign |
+| OLED image | normal | turned by 180 degrees, the display stands on its pins |
 | Heartbeat LED | PC13 | remove before the flash module is fitted |
 
 The first three are enough to balance. Encoder 2 moved because PB5 is not 5 V tolerant (DS5319, table 5) and the encoder signal is 5 V.
