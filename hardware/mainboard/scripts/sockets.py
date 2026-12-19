@@ -1,4 +1,5 @@
 """Write the four through-hole sockets and the mounting hole. Coordinates in mm, viewed from above."""
+import math
 from pathlib import Path
 from contract import PARTS
 
@@ -20,6 +21,10 @@ def socket(ref, side, pins, bounds, spare=()):
         areas += [("CrtYd",0.05,c-1.77,-1.77,c+1.77,50.03) for c in (0,15.24)]
     else:
         areas += [("CrtYd",0.05,x-0.5,y-0.5,r+0.5,b+0.5)]
+    if ref=="U1":  # no line on the rear edge of the module: the motor sockets stand right behind it
+        areas = areas[1:]
+        for a,b1,c1,d1 in ((x,y,r,y),(r,y,r,b),(r,b,x,b)):
+            data.append(f'(fp_line (start {a} {b1}) (end {c1} {d1}) (stroke (width 0.15) (type solid)) (layer "{side}.SilkS"))')
     for layer,width,left,top,right,low in areas:
         data.append(f'(fp_rect (start {left:.3f} {top:.3f}) (end {right:.3f} {low:.3f}) '
                     f'(stroke (width {width}) (type solid)) (fill no) (layer "{side}.{layer}"))')
@@ -49,7 +54,9 @@ def right_angle(ref, n, reverse):
 right_angle("J4",4,False)
 right_angle("J2",6,True)
 
-# Loose hole for an M3 screw. The circle is the screw head, 6 mm.
+# Loose hole for an M3 screw. The circle is the screw head, 6 mm. A screw head presses on the front and a metal standoff on the
+# back, so both outer layers stay free of copper for 3.5 mm: that is the corner of the hexagon plus the play in the hole.
+ring = " ".join(f"(xy {3.5*math.cos(math.pi*i/18):.3f} {3.5*math.sin(math.pi*i/18):.3f})" for i in range(36))
 (folder/"Hole_M3_3.8mm.kicad_mod").write_text("""(footprint "Hole_M3_3.8mm" (version 20260206) (generator "sockets") (layer "F.Cu")
 (attr exclude_from_pos_files exclude_from_bom)
 (property "Reference" "REF**" (at 0 -4.8) (layer "F.SilkS") (effects (font (size 1 1) (thickness 0.15))))
@@ -58,5 +65,8 @@ right_angle("J2",6,True)
 (fp_circle (center 0 0) (end 3.05 0) (stroke (width 0.05) (type solid)) (fill no) (layer "F.CrtYd"))
 (fp_circle (center 0 0) (end 3.05 0) (stroke (width 0.05) (type solid)) (fill no) (layer "B.CrtYd"))
 (pad "" np_thru_hole circle (at 0 0) (size 3.8 3.8) (drill 3.8) (layers "*.Cu" "*.Mask"))
+(zone (net 0) (net_name "") (layers "F.Cu" "B.Cu") (name "screw") (hatch edge 0.5) (connect_pads (clearance 0)) (min_thickness 0.25)
+(keepout (tracks not_allowed) (vias not_allowed) (pads allowed) (copperpour not_allowed) (footprints allowed))
+(fill (thermal_gap 0.5) (thermal_bridge_width 0.5)) (polygon (pts RING)))
 )
-""", encoding="utf8")
+""".replace("RING", ring), encoding="utf8")
