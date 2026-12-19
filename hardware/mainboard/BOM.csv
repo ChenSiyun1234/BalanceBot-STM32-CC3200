@@ -1,31 +1,33 @@
-Refs,Value,Package,LCSC,Qty,Note
-C1,100uF 16V,CP_Elec_6.3x5.4,C970684,1,
-C2 C3 C6,10uF,C_0805_2012Metric,C5448891,3,
-C4 C5 C8 C9 C11,100nF,C_0805_2012Metric,C49678,5,
-C10 C12,10nF,C_0805_2012Metric,C83170,2,
-D1,SS14,D_SMA,C83852,1,
-D2 D3,5V / 3V3,LED_0805_2012Metric,C2297,2,
-D4,NUP2105LT1G,SOT-23,C14486,1,
-J1,GY-521,PinSocket_1x08_P2.54mm_Vertical,C54876730,1,
-J2 J5 J6 J16,HC-05 / LSM6DSO SPI / LSM6DSO INT / W25Q64,PinSocket_1x06_P2.54mm_Vertical,C40877,4,
-J3,HC-SR04,PinSocket_1x04_P2.54mm_Vertical,C54876726,1,
-J4,OLED,OLED_Socket_1x04_RightAngle,C54876733,1,
-J8 J9,CAN,JST_XH_B4B-XH-A_1x04_P2.50mm_Vertical,C144395,2,
-J10 J11 J12 J13,DRV A / MOT A / DRV B / MOT B,JST_XH_B6B-XH-A_1x06_P2.50mm_Vertical,C144397,4,
-J14,TEST,PinHeader_2x08_P2.54mm_Vertical,C68234,1,
-J15,UART,PinHeader_1x03_P2.54mm_Vertical,C49257,1,
-JP2,TERM,PinHeader_1x02_P2.54mm_Vertical,C492401,1,
-R1 R6 R7 R16 R18,1k,R_0805_2012Metric,C17513,5,
-R2 R3 R13,10k,R_0805_2012Metric,C17414,3,
-R8,100k,R_0805_2012Metric,C149504,1,
-R11 R12,33R,R_0805_2012Metric,C17634,2,
-R14,120R,R_1206_3216Metric,C17909,1,
-R15 R17,25mR 2W,R_2512_6332Metric,C2904229,2,
-U1,BluePill,BluePill_Socket,C2905423,2,
-U3,SN65HVD230DR,SOIC-8_3.9x4.9mm_P1.27mm,C12084,1,
-U4 U5,INA240A1DR,SOIC-8_3.9x4.9mm_P1.27mm,C2060769,2,
-J7,"1x8 stacking socket, 8.5 mm body, 11 mm tails",,,2,Taobao; cut the tails after soldering
-,M3x15 female-female standoff,,C551335,4,driver to main board
-,"M3 washer, 7 mm",,,4,over the 4.3 mm holes
-JP2,2.54 mm jumper cap,,C100114,1,
-J10 J12,"XH 6-pin cable, both ends, about 100 mm",,,2,check the pin order with a meter before use
+Refs,Value,Package,Order number,Qty,Buy,Source,Note
+C1,100uF 16V,CP_Elec_6.3x5.4,C970684,1,2,LCSC,
+C2 C3 C6,10uF,C_0805_2012Metric,C5448891,3,10,LCSC,
+C4 C5 C8 C9 C11,100nF,C_0805_2012Metric,C49678,5,10,LCSC,
+C10 C12,10nF,C_0805_2012Metric,C83170,2,10,LCSC,
+D1,SS14,D_SMA,C83852,1,3,LCSC,
+D2 D3,5V / 3V3,LED_0805_2012Metric,C2297,2,5,LCSC,
+D4,NUP2105LT1G,SOT-23,C14486,1,5,LCSC,
+J1,GY-521,PinSocket_1x08_P2.54mm_Vertical,C54876730,1,2,Taobao or LCSC,
+J2 J5 J6 J16,HC-05 / LSM6DSO SPI / LSM6DSO INT / W25Q64,PinSocket_1x06_P2.54mm_Vertical,C40877,4,5,Taobao or LCSC,
+J3,HC-SR04,PinSocket_1x04_P2.54mm_Vertical,C54876726,1,2,Taobao or LCSC,
+J4,OLED,OLED_Socket_1x04_RightAngle,C54876733,1,10,LCSC,
+J8 J9,CAN,JST_XH_B4B-XH-A_1x04_P2.50mm_Vertical,C144395,2,3,Taobao or LCSC,
+J10 J11 J12 J13,DRV A / MOT A / DRV B / MOT B,JST_XH_B6B-XH-A_1x06_P2.50mm_Vertical,C144397,4,5,Taobao or LCSC,
+J14,TEST,PinHeader_2x08_P2.54mm_Vertical,C68234,1,2,Taobao or LCSC,
+J15,UART,PinHeader_1x03_P2.54mm_Vertical,C49257,1,2,Taobao or LCSC,
+JP2,TERM,PinHeader_1x02_P2.54mm_Vertical,C492401,1,2,Taobao or LCSC,
+R1 R6 R7 R16 R18,1k,R_0805_2012Metric,C17513,5,10,LCSC,
+R2 R3 R13,10k,R_0805_2012Metric,C17414,3,10,LCSC,
+R8,100k,R_0805_2012Metric,C149504,1,10,LCSC,
+R11 R12,33R,R_0805_2012Metric,C17634,2,10,LCSC,
+R14,120R,R_1206_3216Metric,C17909,1,10,LCSC,
+R15 R17,25mR 2W,R_2512_6332Metric,C2904229,2,5,LCSC,
+U1,BluePill,BluePill_Socket,C2905423,2,3,Taobao or LCSC,
+U3,SN65HVD230DR,SOIC-8_3.9x4.9mm_P1.27mm,C12084,1,2,LCSC,
+U4 U5,INA240A1DR,SOIC-8_3.9x4.9mm_P1.27mm,C2060769,2,3,LCSC,no stock at DigiKey or Mouser
+J5 J6,"SparkFun 18020, LSM6DSO breakout",,1568-18020-ND,1,1,DigiKey,solder 2.54 mm pin headers to it
+J7,"1x8 stacking socket, 8.5 mm body, 11 mm tails",,,2,3,Taobao or LCSC,cut the tails after soldering
+,M3x15 female-female standoff,,C551335,4,5,Taobao or LCSC,driver to main board
+,"M3 washer, 7 mm",,,4,10,Taobao or LCSC,over the 4.3 mm holes
+JP2,2.54 mm jumper cap,,C100114,1,5,Taobao or LCSC,
+J10 J12,"XH 6-pin cable, both ends, about 100 mm",,,2,4,Taobao or LCSC,"get both pin orders, choose with a meter"
+J8 J9,"XH 4-pin cable, both ends, about 200 mm",,,1,2,Taobao or LCSC,for a second CAN node
