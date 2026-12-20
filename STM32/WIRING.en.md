@@ -8,7 +8,8 @@ English — see [中文](WIRING.md) for the Chinese version.
 >
 > ⚠️ This document follows the **pins actually compiled into the firmware** (`Driver/*.c`). The old OpenCTR / RCT6 wiring is obsolete — do not follow it.
 >
-> 🔧 **The encoder pins are remapped onto 5 V-tolerant pins** (PA15/PB3/PB4/PB5), so the 5 V encoder signals coming out of the MD220A **can be wired straight in — no level shifter needed**.
+> 🔧 **The encoder pins are remapped onto PA15/PB3/PB4/PB5**, and the 5 V encoder signals coming out of the MD220A are wired straight in, with no level shifter.
+> ⚠️ **Correction (2026-12): PA15, PB3 and PB4 are 5 V-tolerant; PB5 is not.** PB5 has no FT mark in the pin table of ST's datasheet DS5319, so the E2B line is above that pin's rated input voltage. See §Caution 1 for what to do.
 
 ---
 
@@ -49,8 +50,8 @@ Battery (~6–7.4 V, 2S Li-ion)
           └─► GND ──► C8T6 GND + every module GND (single-point star ground)
 
    Encoders: powered on-board by the MD220A through its "motor interface" (5 V); you do not
-             power them separately. The firmware has remapped the encoder pins onto 5 V-tolerant
-             pins, so the 5 V signals connect straight to the STM32 (see §Caution 1).
+             power them separately. The firmware has remapped the encoder pins onto PA15/PB3/PB4/PB5,
+             and the 5 V signals connect straight to the STM32 (PB5 is not 5 V-tolerant, see §Caution 1).
 ```
 
 **Definition of "rails" (every "rail" in the tables below refers to these):**
@@ -88,7 +89,7 @@ Battery (~6–7.4 V, 2S Li-ion)
 
 ### 2.2 Signal-Pin Table
 
-> The "5 V-tolerant" column follows the C8T6's real classification: **the ADC pins (PA0/PA1/PA2/PA3/PA5/PA6/PA7, PB0) are NOT 5 V-tolerant**, **PC13 is a weak backup-domain pin and also not tolerant**, and the rest of the digital pins (PA8/9/10/11/12/15, PB3–PB15…) are **FT (5 V-tolerant)**.
+> The "5 V-tolerant" column follows the C8T6's real classification: **the ADC pins (PA0/PA1/PA2/PA3/PA5/PA6/PA7, PB0) are NOT 5 V-tolerant**, **PC13 is a weak backup-domain pin and also not tolerant**, and the rest of the digital pins (PA8/9/10/11/12/15, PB3, PB4, PB6–PB15…) are **FT (5 V-tolerant)**; **PB5 is not FT**.
 > The motor control + encoder signals all come off the MD220A "**MCU interface**" header (see §3 Step 1).
 
 | Function | Signal (MD220A MCU interface / module pin) | STM32 pin | Peripheral | Direction | 5 V-tolerant | Notes |
@@ -103,7 +104,7 @@ Battery (~6–7.4 V, 2S Li-ion)
 | Encoder 1 phase A | E1A | **PA15** | TIM2_CH1 (remap) | Input | ✅ FT | 5 V direct connect |
 | Encoder 1 phase B | E1B | **PB3** | TIM2_CH2 (remap) | Input | ✅ FT | 5 V direct connect |
 | Encoder 2 phase A | E2A | **PB4** | TIM3_CH1 (remap) | Input | ✅ FT | 5 V direct connect |
-| Encoder 2 phase B | E2B | **PB5** | TIM3_CH2 (remap) | Input | ✅ FT | 5 V direct connect |
+| Encoder 2 phase B | E2B | **PB5** | TIM3_CH2 (remap) | Input | ❌ **non-FT** | 5 V signal, above the pin's rating, see §Caution 1 |
 | MPU clock | MPU6050 SCL | **PB10** | Soft I²C | Output | ✅ FT | |
 | MPU data | MPU6050 SDA | **PB11** | Soft I²C | Bidirectional | ✅ FT | |
 | MPU interrupt | MPU6050 INT | **PA5** | EXTI9_5 (falling edge) | Input | ❌ **non-FT** | MPU must be 3.3 V |
@@ -145,10 +146,10 @@ The motor drive, the encoder signals, and the power for the STM32/modules **almo
 | **E1A** | **PA15** (TIM2_CH1 remap, **5 V direct**) | Encoder 1 phase A |
 | **E1B** | **PB3** (TIM2_CH2 remap, **5 V direct**) | Encoder 1 phase B (same TIM2 as E1A, paired) |
 | **E2A** | **PB4** (TIM3_CH1 remap, **5 V direct**) | Encoder 2 phase A |
-| **E2B** | **PB5** (TIM3_CH2 remap, **5 V direct**) | Encoder 2 phase B (same TIM3 as E2A, paired) |
+| **E2B** | **PB5** (TIM3_CH2 remap; PB5 is not 5 V-tolerant, see §Caution 1) | Encoder 2 phase B (same TIM3 as E2A, paired) |
 | **ADC** | Not connected | Chassis battery-divider sample port; this firmware doesn't read the battery, leave empty |
 
-> The control signals (PWMA/AINx/PWMB/BINx/STBY) are 3.3 V outputs from the STM32 into the TB6612 (input ~2 V already reads high), so **drive them directly**. The four encoder lines are 5 V MD220A→STM32 signals, but **the firmware already remaps them onto 5 V-tolerant pins (PA15/PB3/PB4/PB5), so direct connect, no level shifter** (see §Caution 1).
+> The control signals (PWMA/AINx/PWMB/BINx/STBY) are 3.3 V outputs from the STM32 into the TB6612 (input ~2 V already reads high), so **drive them directly**. The four encoder lines are 5 V MD220A→STM32 signals, wired straight to PA15/PB3/PB4/PB5; **the first three are 5 V-tolerant, PB5 is not** (see §Caution 1).
 > TB6612 truth table: `INx=1,0`→forward; `0,1`→reverse; `0,0`→coast; `1,1`→brake; duty sets speed.
 
 ### Step 2: Motors + battery to the MD220A
@@ -162,7 +163,7 @@ The motor drive, the encoder signals, and the power for the STM32/modules **almo
 
 ### Step 3: Encoders (already remapped to tolerant pins — direct connect, no level shifter)
 
-The encoder signals are **5 V** on the MD220A (its on-board Hall supply is hard-wired to 5 V), but **the firmware remaps the encoder timers onto 5 V-tolerant pins**, so E1A/E1B/E2A/E2B go **straight from the MD220A "MCU interface" to the STM32** (wiring per the Step 1 table):
+The encoder signals are **5 V** on the MD220A (its on-board Hall supply is hard-wired to 5 V), and the firmware remaps the encoder timers onto PA15/PB3/PB4/PB5, so E1A/E1B/E2A/E2B go **straight from the MD220A "MCU interface" to the STM32** (wiring per the Step 1 table; PB5 is not 5 V-tolerant, see §Caution 1):
 
 - Encoder 1 (TIM2): **E1A → PA15, E1B → PB3**
 - Encoder 2 (TIM3): **E2A → PB4, E2B → PB5**
@@ -285,7 +286,7 @@ UART **must cross over**: module TXD → MCU RX, MCU TX → module RXD.
 
 ## ⚠️ Cautions (check each one before powering on)
 
-1. **The encoders already use 5 V-tolerant pins, so direct connect — but don't wire the wrong pins.** The MD220A supplies the Hall encoders with **5 V** (hard-wired on the board, can't be changed), so E1A/E1B/E2A/E2B are 5 V signals. The firmware deliberately remaps the encoder timers onto the **5 V-tolerant PA15/PB3/PB4/PB5**, so they can be wired directly with no level shifter. **The prerequisite is wiring per the table**: E1A→PA15, E1B→PB3, E2A→PB4, E2B→PB5. **Never wire them to the old default pins PA0/PA1/PA6/PA7 (those four are not 5 V-tolerant and will be destroyed)** — those four pins are now empty.
+1. **The encoders are wired straight to the STM32, and one of the four pins is not 5 V-tolerant — don't wire the wrong pins.** The MD220A supplies the Hall encoders with **5 V** (hard-wired on the board, can't be changed), so E1A/E1B/E2A/E2B are 5 V signals. The firmware remaps the encoder timers onto PA15/PB3/PB4/PB5; wire them per the table: E1A→PA15, E1B→PB3, E2A→PB4, E2B→PB5. **PA15, PB3 and PB4 are 5 V-tolerant; PB5 is not** (no FT mark in the pin table of ST's datasheet DS5319). I had written here that all four were, which was wrong. My cart has always run wired like this, but the E2B line is above PB5's rated input voltage. If you copy this wiring, put a 10 kΩ resistor in series with E2B before PB5 so the current into the pin stays within what the datasheet allows (I have not tried this on the cart yet); the next revision of the wiring moves encoder 2 to PB6/PB7 (TIM4, both 5 V-tolerant). **Never wire them to the old default pins PA0/PA1/PA6/PA7 (those four are not 5 V-tolerant and will be destroyed)** — those four pins are now empty.
 
 2. **HC-SR04 ECHO goes to PA12 (a 5 V-tolerant pin) — direct connect, no divider.** PA12 is FT, the firmware configures it as a floating input, and the 5 V echo connects fine. Note **PA12 is USB D+**, and most Blue Pills have a ~1.5k pull-up to 3.3 V on it — harmless to the HC-SR04's push-pull echo (which can drive high and low). We don't use USB, so PA12 is free for this. For extra margin you could add a 1k in series, but it isn't needed.
 
