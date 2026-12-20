@@ -17494,6 +17494,18 @@
 			(justify mirror)
 		)
 	)
+	(gr_text "JLCJLCJLCJLC"
+		(at 170 104 0)
+		(layer "B.SilkS")
+		(uuid "44b2db7f-b2a9-524e-bd74-1c4a95f9a632")
+		(effects
+			(font
+				(size 1 1)
+				(thickness 0.15)
+			)
+			(justify mirror)
+		)
+	)
 	(gr_text "SENSE A"
 		(at 170 113.62 0)
 		(layer "B.SilkS")

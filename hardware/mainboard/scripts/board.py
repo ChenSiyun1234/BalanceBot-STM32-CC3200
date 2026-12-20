@@ -825,6 +825,8 @@ line([(55.75,6.60),(55.18,6.60),(54.52,7.26),(54.52,9.66),(53.86,10.32),
 title('DRIVER',59.75,6.60,True)
 frame(3.88,-1.69,50.28,5.33,'MD220A',4.4,True,skip=[(-1.69,3.88,7.52)],radius=.39)
 frame(6.98,-9.68,54.18,-2.80,'POWER',4.0,True,at=27.76,skip=[(-2.80,8.1,15.90)])
+# The board house prints its order number over this string.
+title('JLCJLCJLCJLC',58,55.5,back=True)
 
 # Save the board only. Saving the fresh BOARD's empty project would reset the rules.
 if not k.SaveBoard(str(FILE), b, True):
