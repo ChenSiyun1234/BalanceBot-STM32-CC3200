@@ -1,0 +1,61 @@
+VERSION "Rev A"
+
+NS_ :
+	CM_
+	BA_DEF_
+	BA_
+
+BS_:
+
+BU_: Cart Controller
+
+BO_ 256 Drive: 8 Controller
+	SG_ Forward : 0|16@1- (1,0) [-700|700] "mm/s" Cart
+	SG_ Turn : 16|16@1- (1,0) [-60|60] "deg/s" Cart
+	SG_ Counter : 32|8@1+ (1,0) [0|255] "" Cart
+
+BO_ 512 Motion: 8 Cart
+	SG_ Tilt : 0|16@1- (0.01,0) [-327.68|327.67] "deg" Controller
+	SG_ TiltRate : 16|16@1- (0.061,0) [-1998.848|1998.787] "deg/s" Controller
+	SG_ WheelLeft : 32|16@1- (16.61423076923077,0) [-544415.113846154|544398.499615385] "mm/s" Controller
+	SG_ WheelRight : 48|16@1- (-16.61423076923077,0) [-544398.499615385|544415.113846154] "mm/s" Controller
+
+BO_ 513 Motors: 8 Cart
+	SG_ PwmLeft : 0|16@1- (1,0) [-3600|3600] "counts" Controller
+	SG_ PwmRight : 16|16@1- (1,0) [-3600|3600] "counts" Controller
+	SG_ Armed : 32|1@1+ (1,0) [0|1] "" Controller
+	SG_ Fell : 33|1@1+ (1,0) [0|1] "" Controller
+	SG_ TestRunning : 34|1@1+ (1,0) [0|1] "" Controller
+
+BO_ 514 Power: 8 Cart
+	SG_ Battery : 0|16@1+ (0.001,0) [0|65.535] "V" Controller
+	SG_ CurrentA : 16|16@1- (0.001,0) [-32.768|32.767] "A" Controller
+	SG_ CurrentB : 32|16@1- (0.001,0) [-32.768|32.767] "A" Controller
+
+BO_ 515 Heartbeat: 8 Cart
+	SG_ Uptime : 0|24@1+ (1,0) [0|16777215] "s" Controller
+	SG_ TxErrors : 24|8@1+ (1,0) [0|255] "" Controller
+	SG_ RxErrors : 32|8@1+ (1,0) [0|255] "" Controller
+	SG_ LastError : 40|3@1+ (1,0) [0|7] "" Controller
+	SG_ BusOff : 43|1@1+ (1,0) [0|1] "" Controller
+	SG_ Dropped : 48|16@1+ (1,0) [0|65535] "frames" Controller
+
+CM_ BO_ 256 "Send every 20 ms. Positive forward and left. Limits match the velocity clamp and Bluetooth turn step. Bytes 5..7 must be zero. No arming or loop enable.";
+CM_ SG_ 256 Counter "First value free, then advance by 1..127 modulo 256. After 200 ms without a valid update, clear only targets still owned by CAN. Keep counting across pauses.";
+CM_ BO_ 512 "Absolute pitch and raw Y gyro scaled as in Balance_ControlStep. Ranges are signed storage limits, not expected motion.";
+CM_ SG_ 512 WheelLeft "Encoder A counts per 5 ms times 3.1416 * 66 mm * 200 Hz / 2496. Forward is negative in the velocity loop.";
+CM_ SG_ 512 WheelRight "Encoder B has the opposite sign. Negative scale restores the same convention as the left wheel.";
+CM_ BO_ 513 "Same step as Motion. Signed motor A/B commands after dead zone, test injection and limiting, zero when disabled.";
+CM_ SG_ 513 Armed "Balance enable after fall protection. A motor test may run disarmed.";
+CM_ SG_ 513 Fell "Pitch more than 45 degrees from midpoint this step, not latched.";
+CM_ SG_ 513 TestRunning "System identification drive, motor or balance excitation active.";
+CM_ BO_ 514 "Unsigned battery mV and signed motor mA, zero current until fitted. Storage limits only. Nominal current zero at mid-supply, 0.5 V/A.";
+CM_ BO_ 515 "Seconds since scheduler start modulo 2^24. Live bxCAN TEC low byte, REC, LEC and bus-off bit.";
+CM_ SG_ 515 Dropped "Modulo 65536. Failed or skipped TX and RX overflow losses. Each observed hardware overrun counts once.";
+
+BA_DEF_ BO_ "GenMsgCycleTime" INT 0 65535;
+BA_ "GenMsgCycleTime" BO_ 256 20;
+BA_ "GenMsgCycleTime" BO_ 512 20;
+BA_ "GenMsgCycleTime" BO_ 513 20;
+BA_ "GenMsgCycleTime" BO_ 514 100;
+BA_ "GenMsgCycleTime" BO_ 515 1000;
