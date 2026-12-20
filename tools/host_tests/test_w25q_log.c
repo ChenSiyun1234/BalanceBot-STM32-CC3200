@@ -31,7 +31,9 @@ static int drain(void)
     for (unsigned i = 0; i < 20000; ++i)
     {
         now += 2;
+        unsigned before = selects, cost = AX_LOG_ServiceCost();
         int rc = AX_LOG_Service(now);
+        assert(cost && cost <= 3 && selects - before <= cost);
         if (rc != AX_LOG_PENDING) return rc;
     }
     assert(0);

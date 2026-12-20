@@ -10,6 +10,7 @@ static uint8_t nor[BYTES];
 static uint32_t now;
 static int battery = 1, stuck, bus_error, protect, ignore_write;
 static uint8_t id[] = {0xef, 0x40, 0x10};
+static unsigned selects;
 static unsigned program_ms = 3, erase_ms = 8;
 
 static struct Chip
@@ -49,6 +50,7 @@ void AX_SPI_SetSpeed(AX_SPI_Device dev, uint32_t hz)
 void AX_SPI_Begin(AX_SPI_Device dev)
 {
     assert(dev == AX_SPI_FLASH && !chip.selected);
+    ++selects;
     chip.selected = 1;
     chip.total = chip.op = chip.refused = 0;
     if (!stuck && chip.busy && now - chip.started >= (chip.busy == 2 ? program_ms : erase_ms))

@@ -16,8 +16,22 @@
 #include "ax_robot.h"
 #include "ax_cfg.h"
 #include "ax_timing.h"
+#if AX_USE_EXTRAS
+#include "ax_vin.h"
+#endif
+#if AX_USE_ICM42688
+#include "ax_icm42688.h"
+#endif
+#if AX_USE_CURRENT
+#include "ax_current.h"
+static uint8_t zeroed;
+#endif
 
+#if AX_USE_CURRENT || AX_USE_ICM42688
+#define START_TASK_PRIO		4
+#else
 #define START_TASK_PRIO		1
+#endif
 #define START_STK_SIZE		256
 TaskHandle_t StartTask_Handler = NULL;
 void Start_Task(void *pvParameters);
@@ -37,7 +51,11 @@ void Ultra_Task(void *pvParameters);
 TaskHandle_t Disp_Task_Handle = NULL;
 void Disp_Task(void *pvParameters);
 
+#if AX_USE_FLASH
+#define HEARTBEAT_TASK_PRIO	4
+#else
 #define HEARTBEAT_TASK_PRIO	2
+#endif
 #define HEARTBEAT_STK_SIZE	128
 TaskHandle_t Heartbeat_Task_Handle = NULL;
 void Heartbeat_Task(void *pvParameters);
@@ -79,13 +97,28 @@ int main(void)
 	AX_TIMING_Init();
 #endif
 
-	/* Hold the balance output off until the DMP is up, so a spurious data-ready
-	   INT during DMP init can't drive the motors from a garbage angle. */
+	/* Hold the output off during sensor setup. The ICM path waits for PutDown. */
 	ax_robot_move_enable = 0;
+#if AX_USE_EXTRAS
+	AX_VIN_Init();
+	AX_VIN_ReadMillivolts();
+#endif
+#if AX_USE_CURRENT
+	ax_zeroing = !AX_VIN_BatteryPresent();   /* USB boot: hold off rearming until the first retry */
+	zeroed = !ax_zeroing && !AX_CURRENT_Init() && !AX_CURRENT_Calibrate();
+#endif
+#if AX_USE_ICM42688
+	AX_ICM42688_Init();
+#else
 	AX_MPU6050_Init();
 	AX_MPU6050_DMP_Init();
 	AX_Delayms(50);
+#if AX_USE_CURRENT
+	ax_robot_move_enable = !ax_zeroing && AX_VIN_BatteryPresent();
+#else
 	ax_robot_move_enable = 1;
+#endif
+#endif
 
 	xTaskCreate((TaskFunction_t )Start_Task,
 				(const char*    )"Start_Task",
@@ -139,7 +172,35 @@ void Start_Task(void *pvParameters)
 			(UBaseType_t    )HEARTBEAT_TASK_PRIO,
 			(TaskHandle_t*  )&Heartbeat_Task_Handle);
 
+#if AX_USE_CURRENT || AX_USE_ICM42688
+	taskEXIT_CRITICAL();
+	/* Keep the long startup waits out of the 20 ms command task. */
+	while (1)
+	{
+		if (!ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(200))) continue;
+#if AX_USE_CURRENT
+		if (!AX_VIN_BatteryPresent()) zeroed = 0;
+		if (!zeroed && AX_VIN_BatteryPresent())
+		{
+			/* PutDown and the side test can both start the wheels. */
+			taskENTER_CRITICAL();
+			ax_zeroing = !ax_robot_move_enable && !ax_motors_on;
+			taskEXIT_CRITICAL();
+			if (ax_zeroing)
+			{
+				zeroed = !AX_CURRENT_Init() && !AX_CURRENT_Calibrate();
+				ax_zeroing = 0;
+			}
+		}
+#endif
+#if AX_USE_ICM42688
+		if (!ax_icm_ready && !ax_robot_move_enable && AX_VIN_BatteryPresent())
+			AX_ICM42688_Init();
+#endif
+	}
+#else
 	vTaskDelete(StartTask_Handler);
 
 	taskEXIT_CRITICAL();
+#endif
 }

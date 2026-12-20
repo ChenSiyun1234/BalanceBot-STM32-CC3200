@@ -97,7 +97,8 @@ _Static_assert(AX_BOARD == AX_BOARD_BREADBOARD || AX_BOARD == AX_BOARD_REVA,
 #ifndef AX_USE_ICM42688
 #define AX_USE_ICM42688  0   /* ICM-42688-P on SPI1 in place of the MPU-6050 */
 #endif
-#if AX_BOARD != AX_BOARD_REVA && (AX_USE_FLASH || AX_USE_CAN || AX_USE_CURRENT || AX_USE_ICM42688)
+#define AX_USE_EXTRAS (AX_USE_FLASH || AX_USE_CAN || AX_USE_CURRENT || AX_USE_ICM42688)
+#if AX_BOARD != AX_BOARD_REVA && AX_USE_EXTRAS
 #error "These parts exist on Rev A only"
 #endif
 

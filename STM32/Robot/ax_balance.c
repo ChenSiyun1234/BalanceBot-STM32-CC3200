@@ -33,9 +33,26 @@
 #include "../Driver/ax_mpu6050/ax_imu_bus.h"
 #define AX_TIMING_IMPLEMENTATION
 #include "ax_timing.h"
-#if AX_IMU_BUS != AX_IMU_BUS_SOFT
+#if AX_USE_CAN
+#include "ax_can.h"
+#endif
+#if AX_USE_CURRENT || AX_USE_ICM42688
+#include "ax_vin.h"
+#endif
+#if AX_USE_CURRENT
+#include "ax_current.h"
+#endif
+#if AX_USE_ICM42688
+#include "ax_icm42688.h"
+#endif
+#if AX_USE_ICM42688 || AX_IMU_BUS != AX_IMU_BUS_SOFT
 static volatile uint8_t imu_age_ms;
+#if AX_USE_ICM42688
+static volatile uint8_t imu_lost;
+#define AX_IMU_STALE (imu_lost || imu_age_ms >= 100)
+#else
 #define AX_IMU_STALE (imu_age_ms >= 100)
+#endif
 #else
 #define AX_IMU_STALE 0
 #endif
@@ -60,18 +77,34 @@ void Balance_FallProtect(void);
 void Balance_PutDown(void);
 void Balance_AutoMidpoint(void);
 
-#if AX_IMU_BUS != AX_IMU_BUS_SOFT
-/* If PA5 itself goes quiet, no control step will clear the last PWM. */
+#if AX_USE_ICM42688 || AX_IMU_BUS != AX_IMU_BUS_SOFT
+/* If the interrupt line goes quiet, no control step will clear the last PWM. */
 void Balance_IMUTick(void)
 {
-#if AX_IMU_BUS == AX_IMU_BUS_HW_DMA
+#if !AX_USE_ICM42688 && AX_IMU_BUS == AX_IMU_BUS_HW_DMA
     AX_IMU_DMATick();
 #endif
+#if AX_USE_ICM42688
+    if (ax_icm_ready && (!AX_VIN_BatteryPresent() || ++imu_age_ms >= 100))
+    {
+        ax_icm_ready = 0;
+        imu_age_ms = 0;
+        imu_lost = 1;   /* cancel any forced motor test even if the interrupt went silent */
+#else
     if (ax_dmp_ready && imu_age_ms < 100 && ++imu_age_ms == 100)
     {
+#endif
         ax_robot_move_enable = 0;
         AX_MOTOR_A_SetSpeed(0);
         AX_MOTOR_B_SetSpeed(0);
+#if AX_USE_CURRENT
+        ax_motors_on = 0;
+        ax_current_ma_a = ax_current_ma_b = ax_current_flags = 0;
+#endif
+#if AX_USE_CAN
+        AX_CAN_Record((AX_CAN_Motion){ax_balance_angle, ax_balance_gyro, 0, 0},
+                      (AX_CAN_Motors){0, 0, 0, abs(ax_balance_angle - ax_middle_angle) > 4500, 0});
+#endif
     }
 }
 
@@ -88,14 +121,18 @@ static void Balance_IMUStep(uint8_t fresh)
         ax_robot_move_enable = 0;   /* PutDown can re-arm on a stale angle. */
     if (fresh)
     {
+#if AX_USE_ICM42688
+        imu_lost = 0;
+#endif
         last_fresh = g_balance_isr_cnt;
         imu_age_ms = 0;
     }
 }
 #endif
 
-/* MPU6050 INT (PA5/EXTI line 5), fires every 5 ms (measured 199.8 Hz); the DMP has a new
-   quaternion on every other interrupt, so half the runs reuse the previous angle */
+/* IMU data-ready on EXTI line 5 (PA5 on the breadboard, PB5 on Rev A), every 5 ms (measured
+   199.8 Hz with the MPU6050). The DMP has a new quaternion on every other interrupt, so half the
+   runs reuse the previous angle; the ICM-42688 delivers a sample each time. */
 void EXTI9_5_IRQHandler(void)
 {
     uint8_t fresh;
@@ -103,14 +140,18 @@ void EXTI9_5_IRQHandler(void)
     if (EXTI_GetITStatus(EXTI_Line5) != RESET)
     {
         EXTI_ClearITPendingBit(EXTI_Line5);
-#if AX_IMU_BUS != AX_IMU_BUS_SOFT
+#if AX_USE_ICM42688
+        if (!ax_icm_ready) return;
+#elif AX_IMU_BUS != AX_IMU_BUS_SOFT
         if (!ax_dmp_ready)   /* Configuration still owns I2C2. */
             return;
 #endif
         AX_TIMING_ISR_BEGIN()
         g_balance_isr_cnt++;   /* DEBUG: count data-ready events to measure the loop rate */
 
-#if AX_IMU_BUS == AX_IMU_BUS_HW_DMA
+#if AX_USE_ICM42688
+        fresh = AX_ICM42688_GetData(ax_gyro_data, ax_acc_data, ax_angle_data);
+#elif AX_IMU_BUS == AX_IMU_BUS_HW_DMA
         if (AX_MPU6050_DMP_Start())
         {
             AX_TIMING_ISR_PAUSE()
@@ -120,7 +161,7 @@ void EXTI9_5_IRQHandler(void)
 #else
         fresh = AX_MPU6050_DMP_GetData(ax_gyro_data, ax_acc_data, ax_angle_data);
 #endif
-#if AX_IMU_BUS == AX_IMU_BUS_SOFT
+#if !AX_USE_ICM42688 && AX_IMU_BUS == AX_IMU_BUS_SOFT
         Balance_ControlStep(fresh);
 #else
         Balance_IMUStep(fresh);
@@ -129,7 +170,7 @@ void EXTI9_5_IRQHandler(void)
     }
 }
 
-#if AX_IMU_BUS == AX_IMU_BUS_HW_DMA
+#if !AX_USE_ICM42688 && AX_IMU_BUS == AX_IMU_BUS_HW_DMA
 void DMA1_Channel5_IRQHandler(void)
 {
     if (!AX_IMU_DMAActive())
@@ -154,6 +195,12 @@ void Balance_ControlStep(uint8_t fresh)
     int16_t enc_a, enc_b;
     uint8_t motors_on;
 
+#if AX_USE_CURRENT
+    int16_t ma_a, ma_b;
+    ax_current_flags = AX_CURRENT_Read(&ma_a, &ma_b);
+    ax_current_ma_a = ma_a;
+    ax_current_ma_b = ma_b;
+#endif
     (void)fresh;
 
     ax_balance_angle = ax_angle_data[1];   /* PITCH (rotation about Y), 0.01 deg */
@@ -215,6 +262,9 @@ void Balance_ControlStep(uint8_t fresh)
 
     motors_on = (ax_robot_move_enable == 1);
     /* system-identification builds add or substitute a known test signal here */
+#if AX_USE_CURRENT && AX_SYSID_EXCITE
+    if (!ax_zeroing && AX_VIN_BatteryPresent())
+#endif
     AX_SYSID_SIGNAL(ax_angle_data[0], (int16_t)(ax_balance_angle - ax_middle_angle),
                     wheel_pwm_l, wheel_pwm_r, motors_on)
 
@@ -230,13 +280,28 @@ void Balance_ControlStep(uint8_t fresh)
 
     AX_MOTOR_A_SetSpeed((int16_t)wheel_pwm_l);    /* motor directions follow this cart's wiring: wheels */
     AX_MOTOR_B_SetSpeed((int16_t)wheel_pwm_r);    /* co-rotate AND a forward lean drives them forward (catch) */
+#if AX_USE_CURRENT
+    ax_motors_on = motors_on;
+#endif
     AX_SYSID_RECORD(fresh, ax_balance_angle, ax_balance_gyro, enc_a, enc_b, wheel_pwm_l, wheel_pwm_r, motors_on)
 
     Balance_AutoMidpoint();   /* gated auto-midpoint (BT 'C') - safe: tracks the center of a
                                  small steady oscillation only, freezes during any disturbance */
 
+#if AX_USE_ICM42688
+    if (fresh && !AX_IMU_STALE)
+#endif
     Balance_PutDown();      /* auto-restart when set near the midpoint and nudged */
     Balance_FallProtect();  /* kill motors if tilt > 45 deg from the midpoint */
+#if AX_USE_CAN
+    uint8_t test = 0;
+#if AX_SYSID_EXCITE
+    test = ax_sysid_signal_flags != 0;
+#endif
+    AX_CAN_Record((AX_CAN_Motion){ax_balance_angle, ax_balance_gyro, enc_a, enc_b},
+                  (AX_CAN_Motors){wheel_pwm_l, wheel_pwm_r, ax_robot_move_enable,
+                                  abs(ax_balance_angle - ax_middle_angle) > 4500, test});
+#endif
 }
 
 /* Angle loop - PD on tilt + gyro */
@@ -333,6 +398,13 @@ void Balance_PutDown(void)
     static uint16_t cont;
     int16_t wheel_l, wheel_r;
 
+#if AX_USE_CURRENT
+    if (ax_zeroing || !AX_VIN_BatteryPresent())
+    {
+        cont = 0;
+        return;
+    }
+#endif
     wheel_l = (int16_t)(ax_wheel_vel_l * 1000);
     wheel_r = (int16_t)(ax_wheel_vel_r * 1000);
 

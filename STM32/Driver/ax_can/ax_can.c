@@ -1,5 +1,6 @@
 #include "ax_board.h"
 #if AX_USE_CAN
+#include "stm32f10x.h"
 #include "ax_can.h"
 #include "ax_vin.h"
 #include <string.h>

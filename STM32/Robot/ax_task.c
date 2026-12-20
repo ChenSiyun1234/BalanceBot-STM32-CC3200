@@ -1,6 +1,6 @@
 /* ax_task.c - FreeRTOS tasks for the STM32F103C8T6 balance cart.
  *
- * The self-balancing loop does NOT live here - it runs in the MPU6050
+ * The self-balancing loop does NOT live here - it runs in the IMU
  * data-ready interrupt (EXTI9_5_IRQHandler in ax_balance.c) at the IMU's hardware-timed
  * 200 Hz, so it keeps balancing regardless of task scheduling. These tasks are
  * the slower "supervisor" layer:
@@ -8,7 +8,7 @@
  *   Control_Task   - HC-05 commands -> vx/vw targets + obstacle avoidance
  *   Ultra_Task     - ping the HC-SR04 and publish the distance
  *   Disp_Task      - update the OLED
- *   Heartbeat_Task - blink the breadboard PC13 LED to show the firmware is alive
+ *   Heartbeat_Task - blink the breadboard LED or service the Rev A recorder
  */
 
 /* Includes ------------------------------------------------------------------*/
@@ -24,20 +24,123 @@
 #include "ax_vin.h"
 #endif
 
+#if AX_USE_EXTRAS
+static volatile uint16_t vin_mv;
+#endif
+#if AX_USE_FLASH || AX_USE_ICM42688
+#include "ax_spi.h"
+#endif
+#if AX_USE_CAN
+#include "ax_can.h"
+#endif
+#if AX_USE_FLASH
+volatile uint8_t ax_log_state;
+
+/* Only Control prints. Heartbeat hands over the idle log until FE. */
+static void dump_log(void)
+{
+	static uint32_t last_session, records;
+	AX_SYSID_Sample s;
+	uint32_t session;
+
+	/* Skip empty sectors faster than we print records. */
+	for (unsigned reads = 0, lines = 0; reads < 16 && lines < 3; ++reads)
+	{
+		int rc = AX_LOG_Next(&session, &s);
+		if (rc == AX_LOG_PENDING) continue;
+		if (rc != AX_LOG_RECORD)
+		{
+			printf("FE %lu %lu\r\n", (unsigned long)records, (unsigned long)AX_LOG_Dropped());
+			records = 0;
+			ax_log_state = rc < 0 ? LOG_OFF : LOG_RECORDING;
+			break;
+		}
+		if (!records || session != last_session)
+		{
+			printf("FS %lu\r\n", (unsigned long)session);
+			last_session = session;
+		}
+		printf("SL %u %d %d %d %d %d %d %u %d %d\r\n", (unsigned)s.seq,
+		       s.tilt, s.gyro, s.enc_a, s.enc_b, s.pwm_l, s.pwm_r, (unsigned)s.flags, s.vx, s.vw);
+		++records;
+		++lines;
+	}
+}
+#endif
 
 /* Remote control + obstacle avoidance. Runs every 20 ms (AV_TICK in ax_avoid). */
 void Control_Task(void* parameter)
 {
+#if AX_USE_EXTRAS
+	TickType_t wake = xTaskGetTickCount();
+	uint8_t phase = 0;
+#endif
+#if AX_USE_CAN
+	uint8_t online = 0;
+#endif
 	while(1)
 	{
+#if AX_USE_EXTRAS
+		if (phase % 5 == 0)
+		{
+			vin_mv = AX_VIN_ReadMillivolts();
+#if AX_USE_FLASH || AX_USE_ICM42688
+			AX_SPI_Init();   /* also releases the pins on battery loss */
+#endif
+#if AX_USE_FLASH
+			if (ax_log_state == LOG_OFF && vin_mv > AX_VIN_PRESENT_MV)
+				ax_log_state = LOG_MOUNT_REQUEST;
+#endif
+#if AX_USE_CAN
+			online = !AX_CAN_Init(0);
+#endif
+#if AX_USE_CURRENT || AX_USE_ICM42688
+			xTaskNotifyGive(StartTask_Handler);
+#endif
+		}
+#endif
+#if AX_USE_CAN
+		AX_CAN_Control(online && ax_robot_move_enable && !AX_AVOID_IsActive() && !AX_SYSID_EXCITE,
+		               &ax_robot_vx, &ax_robot_vw);
+#endif
 		AX_CTL_Cmd();        /* apply HC-05 commands (drive / toggle avoid / arm) */
 
 		AX_AVOID_Update();   /* if avoidance is on + triggered, it drives vx/vw */
 
+#if AX_USE_CAN
+		if (AX_AVOID_IsActive()) AX_CAN_Release(AX_CAN_FORWARD | AX_CAN_TURN);
+#endif
 		/* Basic obstacle stop (always on, any mode): block forward when too close */
 		if(ax_ultra_distance != 0 && ax_ultra_distance < 20 && ax_robot_vx > 0)
 			ax_robot_vx = 0;
 
+#if AX_USE_CAN
+		if (online)
+		{
+			AX_CAN_SendState();
+			if (phase % 5 == 0)
+			{
+#if AX_USE_CURRENT
+				taskENTER_CRITICAL();
+				int16_t ma_a = ax_current_ma_a, ma_b = ax_current_ma_b;
+				taskEXIT_CRITICAL();
+				AX_CAN_SendPower(vin_mv, ma_a, ma_b);
+#else
+				AX_CAN_SendPower(vin_mv, 0, 0);
+#endif
+			}
+			if (phase == 1) AX_CAN_SendHeartbeat();
+		}
+#endif
+#if AX_USE_FLASH
+		if (ax_log_state == LOG_DUMPING)
+		{
+			dump_log();
+			AX_TIMING_Drain()
+		}
+		else
+		{
+#endif
 		/* Serial PLOT stream over USART1 @230400 (~50 Hz): 6 numbers/line for a PC
 		   serial plotter (Arduino Serial Plotter / SerialPlot).
 		   ch1 = angle error from midpoint (0.01 deg; 0 = balanced)
@@ -57,8 +160,15 @@ void Control_Task(void* parameter)
 		       (int)ax_turn_out);
 		AX_TIMING_Drain()
 		AX_SYSID_Drain()
-
+#if AX_USE_FLASH
+		}
+#endif
+#if AX_USE_EXTRAS
+		phase = (phase + 1) % 50;
+		vTaskDelayUntil(&wake, pdMS_TO_TICKS(20));
+#else
 		vTaskDelay(20);
+#endif
 	}
 }
 
@@ -79,7 +189,7 @@ void Ultra_Task(void* parameter)
    TUNE = the PID gains. */
 void Disp_Task(void* parameter)
 {
-#ifdef AX_VIN_PIN
+#if defined(AX_VIN_PIN) && !AX_USE_EXTRAS
 	TickType_t last_read = xTaskGetTickCount() - configTICK_RATE_HZ;
 	uint16_t tenths = 0;
 	AX_VIN_Init();
@@ -89,7 +199,9 @@ void Disp_Task(void* parameter)
 	while (1)
 	{
 		static uint8_t last_mode = 0xFF;
-#ifdef AX_VIN_PIN
+#if AX_USE_EXTRAS
+		uint16_t tenths = (vin_mv + 50u) / 100u;
+#elif defined(AX_VIN_PIN)
 		TickType_t now = xTaskGetTickCount();
 		if (now - last_read >= configTICK_RATE_HZ)
 		{
@@ -168,14 +280,63 @@ void Disp_Task(void* parameter)
 }
 
 
-/* Blink the breadboard LED (PC13) so it's obvious the firmware is running.
-   (No serial printing here - USART1 now carries the plot stream from Control_Task;
-   the gains/mode are on the OLED.) */
+#if AX_USE_FLASH
+static void service_log(void)
+{
+	/* Only act on requests seen before draining the producer queue. */
+	uint8_t state = ax_log_state;
+	if (state == LOG_OFF || state == LOG_DUMPING) return;
+	if (!AX_VIN_BatteryPresent())
+	{
+		ax_log_state = LOG_OFF;
+		return;
+	}
+	if (state == LOG_MOUNT_REQUEST)
+	{
+		int rc = AX_LOG_Mount(sizeof(AX_SYSID_Sample), xTaskGetTickCount());
+		ax_log_state = rc < 0 ? LOG_OFF : LOG_MOUNTING;
+		return;
+	}
+
+	for (unsigned left = 8; left; )
+	{
+		unsigned cost = AX_LOG_ServiceCost();
+		if (cost > left) break;
+		left -= cost;
+		int rc = AX_LOG_Service(xTaskGetTickCount());
+		if (rc == AX_LOG_PENDING) continue;
+		if (rc < 0)
+			ax_log_state = LOG_OFF;
+		else if (state == LOG_READ_REQUEST)
+		{
+			AX_LOG_Rewind();
+			ax_log_state = LOG_DUMPING;
+		}
+		else if (state == LOG_ERASE_REQUEST)
+			ax_log_state = AX_LOG_EraseAll() < 0 ? LOG_OFF : LOG_ERASING;
+		else if (state == LOG_MOUNTING || state == LOG_ERASING)
+			ax_log_state = LOG_RECORDING;
+		break;
+	}
+}
+#endif
+
+/* Blink the breadboard LED (PC13) so it's obvious the firmware is running, or look after the
+   Rev A recorder. No serial printing here: only Control_Task prints on USART1. */
 void Heartbeat_Task(void* parameter)
 {
+#if AX_USE_FLASH
+	TickType_t wake = xTaskGetTickCount();
+	while (1)
+	{
+		service_log();
+		vTaskDelayUntil(&wake, pdMS_TO_TICKS(2));
+	}
+#else
 	while (1)
 	{
 		AX_LED_Toggle();
 		vTaskDelay(500);
 	}
+#endif
 }

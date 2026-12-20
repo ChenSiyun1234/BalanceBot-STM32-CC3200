@@ -2,7 +2,7 @@
 
 Usage: python tools/timing_capture.py COM5 --baud 230400 --seconds 300 --out timing_run1.csv
 The plot CSV is written alongside the timing CSV. t_host is seconds since capture start.
-A system-identification build also prints SL lines (one per 5 ms control step); they go to <out>_sysid.csv.
+Live and recorded SL lines go to <out>_sysid.csv. Each FS starts a recorded session.
 """
 
 import argparse
@@ -78,6 +78,7 @@ def capture(port, seconds, out):
     plot_out = out.with_name(f"{out.stem}_plot.csv")
     sysid_out = out.with_name(f"{out.stem}_sysid.csv")
     timing_rows = plot_rows = dropped = failures = sysid_rows = sysid_dropped = 0
+    sessions = 0
     last_te = None
     sysid_file = sysid = None
     with out.open("w", newline="", encoding="utf-8") as timing_file, \
@@ -113,6 +114,13 @@ def capture(port, seconds, out):
                     if values is not None:
                         dropped = values[0]
                         continue
+                elif line.startswith(b"FS "):
+                    if integers(line[3:], 1, unsigned=True) is not None:
+                        sessions += 1
+                        continue
+                elif line.startswith(b"FE "):
+                    if integers(line[3:], 2, unsigned=True) is not None:
+                        continue
                 elif line.startswith(b"SL "):
                     values = integers(line[3:], 10)
                     if values is None:
@@ -120,7 +128,7 @@ def capture(port, seconds, out):
                         if legacy is not None:
                             values = (*legacy, 0, 0)
                     if values is not None:
-                        if sysid is None:  # only system-identification builds print these
+                        if sysid is None:
                             sysid_file = sysid_out.open("w", newline="", encoding="utf-8")
                             sysid = csv.writer(sysid_file)
                             sysid.writerow(SYSID_COLUMNS)
@@ -146,7 +154,7 @@ def capture(port, seconds, out):
         finally:
             if sysid_file is not None:
                 sysid_file.close()
-    return timing_rows, plot_rows, dropped, failures, sysid_rows, sysid_dropped, last_te
+    return timing_rows, plot_rows, dropped, failures, sysid_rows, sysid_dropped, last_te, sessions
 
 
 def main():
@@ -157,9 +165,10 @@ def main():
     parser.add_argument("--out", type=Path, required=True, help="timing CSV path")
     args = parser.parse_args()
     with open_serial(args.port, args.baud) as port:
-        timing_rows, plot_rows, dropped, failures, sysid_rows, sysid_dropped, last_te = capture(port, args.seconds, args.out)
+        timing_rows, plot_rows, dropped, failures, sysid_rows, sysid_dropped, last_te, sessions = capture(port, args.seconds, args.out)
     print(f"Timing rows: {timing_rows}, telemetry rows: {plot_rows}, "
           f"dropped (last TD): {dropped}, parse failures: {failures}")
+    print(f"Flash sessions: {sessions}")
     if last_te is not None:
         print("Last TE", *last_te)
     if sysid_rows:

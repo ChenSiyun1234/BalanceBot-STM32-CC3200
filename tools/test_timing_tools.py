@@ -27,8 +27,8 @@ def check_capture(directory):
             self.chunks = iter([b"TP 720", b"", b"000 108000\r\n-1 2 3 4 5 6\r\nTD 4\n",
                                 b"TP bad 1\nTP 4294967296 1\n" + b"x" * 300,
                                 b"\nTE 1 1 0\nTP 721000 108001 151200\nTE 3 2 1\nTE -1 0 0\n"
-                                b"SL 7 -12 30 3 -3 -450 -450 3\n"
-                                b"SL 8 12 -30 -3 3 450 450 19 -250 60\nSL 9 bad\nSD 2\nTP 725"])
+                                b"FS 23\nSL 7 -12 30 3 -3 -450 -450 3\n"
+                                b"FS 24\nSL 8 12 -30 -3 3 450 450 19 -250 60\nFE 2 3\nFS -1\nFE 2\nSL 9 bad\nSD 2\nTP 725"])
 
         def read(self, size):
             chunk = next(self.chunks, None)
@@ -38,7 +38,7 @@ def check_capture(directory):
             return chunk
 
     out = directory / "capture.csv"
-    assert capture(FakePort(), 5, out) == (2, 1, 4, 5, 2, 2, (3, 2, 1))
+    assert capture(FakePort(), 5, out) == (2, 1, 4, 7, 2, 2, (3, 2, 1), 2)
     with out.open(newline="", encoding="utf-8") as source:
         rows = list(csv.DictReader(source))
         assert [int(row["period_cycles"]) for row in rows] == [720000, 721000]
@@ -51,7 +51,7 @@ def check_capture(directory):
         assert [(int(r["seq"]), int(r["tilt"]), int(r["pwm_l"]), int(r["flags"])) for r in rows] == [
             (7, -12, -450, 3), (8, 12, 450, 19)]
         assert [(int(r["vx"]), int(r["vw"])) for r in rows] == [(0, 0), (-250, 60)]
-    print("capture: 2 timing rows, 1 telemetry row, 4 drops, 5 parse failures, 2 system-identification rows")
+    print("capture: 2 timing rows, 1 telemetry row, 4 drops, 7 parse failures, 2 system-identification rows, 2 flash sessions")
 
 
 def check_report(directory):

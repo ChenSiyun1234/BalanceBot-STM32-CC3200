@@ -95,7 +95,7 @@ void AX_TIMING_PrintSamples(void)
 {
     static uint32_t reported_drops;
     uint32_t tail, slot, period, cpu, latency, dropped;
-#if AX_IMU_BUS != AX_IMU_BUS_SOFT
+#if !AX_USE_ICM42688 && AX_IMU_BUS != AX_IMU_BUS_SOFT
     static uint32_t last_errors, last_recoveries, last_overruns;
     uint32_t mask = __get_PRIMASK();
     __disable_irq();
@@ -110,7 +110,11 @@ void AX_TIMING_PrintSamples(void)
     }
 #endif
 
+#if AX_USE_EXTRAS
+    for (unsigned i = 0; i < 5 && (tail = ax_timing_tail) != ax_timing_head; ++i)
+#else
     while ((tail = ax_timing_tail) != ax_timing_head)
+#endif
     {
         slot = tail & (AX_TIMING_CAPACITY - 1u);
         period = ax_timing_samples[slot].period;

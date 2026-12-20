@@ -22,6 +22,9 @@
 #include "ax_avoid.h"
 #include "ax_cfg.h"
 #include "ax_sysid.h"
+#if AX_USE_CAN
+#include "ax_can.h"
+#endif
 
 #define DRIVE_SPEED   250   /* forward/back target, mm/s (velocity loop clamps to +/-700) */
 #define TURN_SPEED     60   /* left/right turn target (~deg/s) */
@@ -35,13 +38,31 @@ void AX_CTL_Cmd(void)
 	                                                                Kd 3-digit, vKp/vKi 5-digit, Z 4-digit) so no display truncation; all < int16 max */
 	uint8_t c;
 
+#if AX_USE_EXTRAS
+	for (unsigned i = 0; i < 15 && (c = AX_UART2_GetCmd()) != 0; ++i)
+#else
 	while ((c = AX_UART2_GetCmd()) != 0)
+#endif
 	{
 		if (c >= 'a' && c <= 'z')
 			c = (uint8_t)(c - 32);          /* to upper-case */
 
+#if AX_USE_CAN
+		if (c == 'S') AX_CAN_Release(AX_CAN_FORWARD | AX_CAN_TURN);
+		if (!AX_AVOID_IsActive())
+		{
+			if (c == 'F' || c == 'B') AX_CAN_Release(AX_CAN_FORWARD);
+			if (c == 'L' || c == 'R') AX_CAN_Release(AX_CAN_TURN);
+		}
+#endif
 		switch (c)
 		{
+#if AX_USE_FLASH
+			case 'K': case 'X':
+				if (ax_log_state == LOG_RECORDING)
+					ax_log_state = c == 'K' ? LOG_READ_REQUEST : LOG_ERASE_REQUEST;
+				break;
+#endif
 			/* --- drive --- */
 			case 'F': if (!AX_AVOID_IsActive()) ax_robot_vx =  DRIVE_SPEED; break;
 			case 'B': if (!AX_AVOID_IsActive()) ax_robot_vx = -DRIVE_SPEED; break;

@@ -205,9 +205,15 @@ int fputc(int ch, FILE *f)
 	/* e.g. write a character to the USART */
 	USART_SendData(USART1, (uint8_t) ch);
 
+#if AX_USE_EXTRAS
+	/* One byte takes 3125 core clocks. A stalled UART must not trap the command task. */
+	for (unsigned polls = 0; !(USART1->SR & USART_SR_TC); ++polls)
+		if (polls == 1024) return EOF;
+#else
 	/* Loop until the end of transmission */
 	while (USART_GetFlagStatus(USART1, USART_FLAG_TC) == RESET)
 	{}
+#endif
 
 	return ch;
 }

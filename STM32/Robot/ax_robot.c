@@ -41,8 +41,16 @@ uint8_t ax_beep_ring = 0;
 
 uint8_t ax_control_mode = CTL_APP;   /* HC-05 on USART2 -> Bluetooth command protocol */
 
+#if AX_USE_CAN
+volatile int16_t ax_robot_vx, ax_robot_vw;
+#else
 int16_t ax_robot_vx = 0;
 int16_t ax_robot_vw = 0;
+#endif
+#if AX_USE_CURRENT
+volatile int16_t ax_current_ma_a, ax_current_ma_b;
+volatile uint8_t ax_current_flags, ax_zeroing, ax_motors_on;
+#endif
 
 int16_t  ax_middle_angle = 0;
 

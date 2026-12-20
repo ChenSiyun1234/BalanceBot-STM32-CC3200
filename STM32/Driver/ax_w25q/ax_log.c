@@ -187,6 +187,14 @@ static int write_piece(uint32_t now)
 	return AX_LOG_PENDING;
 }
 
+unsigned AX_LOG_ServiceCost(void)
+{
+	/* Keep write enable, its status check and the write together. Each releases SPI. */
+	if (logbook.phase == READY) return 3;
+	if (logbook.phase == WAKE || logbook.phase == PROGRAMMING) return 2;
+	return 1;
+}
+
 int AX_LOG_Service(uint32_t now)
 {
 	Piece readback;

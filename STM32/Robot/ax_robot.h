@@ -7,6 +7,7 @@
 
 /* Includes ------------------------------------------------------------------*/	 
 #include "stm32f10x.h"
+#include "ax_board.h"
 
 #include "ax_ursc.h"        //HC-SR04 ultrasonic ranging
 
@@ -104,8 +105,19 @@
 #define JOINTA_ANGLE_OFFSET   (0)
 #define JOINTB_ANGLE_OFFSET   (0)
 
+#if AX_USE_CAN
+extern volatile int16_t ax_robot_vx, ax_robot_vw;
+#else
 extern int16_t ax_robot_vx;
 extern int16_t ax_robot_vw;
+#endif
+#if AX_USE_CURRENT
+extern volatile int16_t ax_current_ma_a, ax_current_ma_b;
+extern volatile uint8_t ax_current_flags, ax_zeroing, ax_motors_on;
+#endif
+#if AX_USE_CURRENT || AX_USE_ICM42688
+extern TaskHandle_t StartTask_Handler;
+#endif
 extern uint8_t ax_robot_move_enable;
 extern uint8_t ax_velocity_enable;   /* 0 = velocity loop off (BT 'V' toggles) */
 extern uint8_t ax_turn_enable;       /* 0 = turn loop off     (BT 'T' toggles) */

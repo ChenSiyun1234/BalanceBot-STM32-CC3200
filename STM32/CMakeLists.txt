@@ -19,6 +19,14 @@ if(NOT AX_BOARD MATCHES "^[01]$")
     message(FATAL_ERROR "AX_BOARD must be 0 or 1")
 endif()
 
+foreach(part IN ITEMS FLASH CAN CURRENT ICM42688)
+    set(AX_USE_${part} 0 CACHE STRING "Enable Rev A ${part} (0 or 1)")
+    if(NOT AX_USE_${part} MATCHES "^[01]$")
+        message(FATAL_ERROR "AX_USE_${part} must be 0 or 1")
+    endif()
+    list(APPEND PART_DEFINES AX_USE_${part}=${AX_USE_${part}})
+endforeach()
+
 # How the MPU-6050 is read: 0 bit-banged I2C, 1 I2C2 blocking, 2 I2C2 with DMA (see ax_imu_bus.h)
 set(AX_IMU_BUS 0 CACHE STRING "IMU bus mode: 0, 1 or 2")
 
@@ -79,7 +87,20 @@ set(SOURCES
 )
 
 if(AX_BOARD STREQUAL "1")
-    list(APPEND SOURCES Driver/ax_vin.c)
+    list(APPEND SOURCES
+        Driver/ax_vin.c
+        Driver/ax_spi.c
+        Driver/ax_w25q/ax_log.c
+        Driver/ax_w25q/ax_w25q.c
+        Driver/ax_can/ax_can.c
+        Driver/ax_can/ax_can_msg.c
+        Driver/ax_current/ax_current.c
+        Driver/ax_current/ax_current_port.c
+        Driver/ax_icm42688/ax_attitude.c
+        Driver/ax_icm42688/ax_icm42688.c
+        Driver/ax_icm42688/ax_icm42688_port.c
+    )
+    set(REVA_INCLUDES Driver/ax_w25q Driver/ax_can Driver/ax_current Driver/ax_icm42688)
 endif()
 
 set(LINKER_SCRIPT "${CMAKE_CURRENT_SOURCE_DIR}/cmake/stm32f103c8.ld")
@@ -92,13 +113,14 @@ foreach(target IN ITEMS balancebot balancebot_timing balancebot_sysid)
         ${CMSIS}/CoreSupport
         ${CMSIS}/DeviceSupport/ST/STM32F10x
         Driver
+        ${REVA_INCLUDES}
         FreeRTOS/include
         FreeRTOS/port/GCC/ARM_CM3
         Driver/ax_oled
         Driver/ax_mpu6050
         Driver/ax_mpu6050/eMPL
     )
-    target_compile_definitions(${target} PRIVATE USE_STDPERIPH_DRIVER STM32F10X_MD AX_IMU_BUS=${AX_IMU_BUS} AX_BOARD=${AX_BOARD})
+    target_compile_definitions(${target} PRIVATE USE_STDPERIPH_DRIVER STM32F10X_MD AX_IMU_BUS=${AX_IMU_BUS} AX_BOARD=${AX_BOARD} ${PART_DEFINES})
     target_compile_options(${target} PRIVATE
         -mcpu=cortex-m3 -mthumb
         $<$<COMPILE_LANGUAGE:C>:-Os;-ffunction-sections;-fdata-sections;-Wall;-Wextra;--specs=nano.specs>

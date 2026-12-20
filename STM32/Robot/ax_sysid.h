@@ -17,7 +17,7 @@
  *    and two slow ramps, to measure the motors on their own.
  * The automatic tests are one-shot. While balancing before or after them, send G for
  * +250, 0, -250, 0 mm/s (3 s each). This skips any pending automatic test. S cancels.
- * Both switches default to 0, and then none of this is built.
+ * Flash recording uses the same sample without requiring live serial output.
  */
 #ifndef AX_SYSID_H
 #define AX_SYSID_H
@@ -33,14 +33,33 @@
 #error "AX_SYSID_EXCITE needs AX_SYSID_LOG"
 #endif
 
-#if AX_SYSID_LOG
+#include "ax_board.h"
+#if AX_SYSID_LOG || AX_USE_FLASH
 #include <stdint.h>
+
+typedef struct
+{
+    uint16_t seq;
+    int16_t tilt, gyro, enc_a, enc_b, pwm_l, pwm_r;
+    uint16_t flags;
+    int16_t vx, vw;
+} AX_SYSID_Sample;
+
+#if AX_USE_FLASH
+#include "ax_log.h"
+#include "ax_task.h"
+_Static_assert(sizeof(AX_SYSID_Sample) == 20, "flash record size");
+#endif
 
 #if AX_SYSID_EXCITE
 extern volatile char ax_sysid_request;
 #endif
+#if AX_SYSID_LOG
 void AX_SYSID_PrintSamples(void);
 #define AX_SYSID_Drain() AX_SYSID_PrintSamples();
+#else
+#define AX_SYSID_Drain()
+#endif
 
 /* Instantiate once, in the balance loop's translation unit. */
 #ifdef AX_SYSID_IMPLEMENTATION
@@ -53,16 +72,10 @@ void AX_SYSID_PrintSamples(void);
 #define AX_SYSID_FLAG_MOTORTEST 8u
 #define AX_SYSID_FLAG_DRIVE    16u
 
-typedef struct
-{
-    uint16_t seq;
-    int16_t tilt, gyro, enc_a, enc_b, pwm_l, pwm_r;
-    uint16_t flags;
-    int16_t vx, vw;
-} AX_SYSID_Sample;
-
+#if AX_SYSID_LOG
 static volatile AX_SYSID_Sample ax_sysid_samples[AX_SYSID_CAPACITY];
 static volatile uint32_t ax_sysid_head, ax_sysid_tail, ax_sysid_dropped;
+#endif
 static uint16_t ax_sysid_seq;
 static uint16_t ax_sysid_signal_flags;   /* set by the test signal for the step being recorded */
 
@@ -231,8 +244,21 @@ static void AX_SYSID_Signal(int16_t roll, int16_t tilt_dev, int32_t *pwm_l, int3
 static void AX_SYSID_Record(uint8_t fresh, int16_t tilt, int16_t gyro, int16_t enc_a, int16_t enc_b,
                             int16_t pwm_l, int16_t pwm_r, uint8_t motors_on)
 {
+#if AX_SYSID_LOG
     uint32_t head = ax_sysid_head, slot;
+#endif
     uint16_t seq = ax_sysid_seq++;
+#if AX_USE_FLASH
+    AX_SYSID_Sample sample = {
+        seq, tilt, gyro, enc_a, enc_b, pwm_l, pwm_r,
+        (uint16_t)((fresh ? AX_SYSID_FLAG_FRESH : 0u)
+                 | (motors_on ? AX_SYSID_FLAG_MOTORS : 0u) | ax_sysid_signal_flags),
+        ax_robot_vx, ax_robot_vw
+    };
+    if (ax_log_state == LOG_RECORDING) AX_LOG_Append(&sample);
+    if (ax_log_state == LOG_DUMPING) return;   /* keep live SL out of the replay */
+#endif
+#if AX_SYSID_LOG
 
     if (head - ax_sysid_tail == AX_SYSID_CAPACITY)
     {
@@ -240,6 +266,9 @@ static void AX_SYSID_Record(uint8_t fresh, int16_t tilt, int16_t gyro, int16_t e
         return;
     }
     slot = head & (AX_SYSID_CAPACITY - 1u);
+#if AX_USE_FLASH
+    ax_sysid_samples[slot] = sample;
+#else
     ax_sysid_samples[slot].seq = seq;
     ax_sysid_samples[slot].tilt = tilt;
     ax_sysid_samples[slot].gyro = gyro;
@@ -252,17 +281,24 @@ static void AX_SYSID_Record(uint8_t fresh, int16_t tilt, int16_t gyro, int16_t e
                                              | ax_sysid_signal_flags);
     ax_sysid_samples[slot].vx = ax_robot_vx;
     ax_sysid_samples[slot].vw = ax_robot_vw;
+#endif
     ax_sysid_head = head + 1u;           /* publish after the slot is complete */
+#endif
 }
 #define AX_SYSID_RECORD(fresh, tilt, gyro, enc_a, enc_b, pwm_l, pwm_r, motors_on) \
     AX_SYSID_Record((fresh), (tilt), (gyro), (enc_a), (enc_b), (int16_t)(pwm_l), (int16_t)(pwm_r), (motors_on));
 
+#if AX_SYSID_LOG
 void AX_SYSID_PrintSamples(void)
 {
     static uint32_t reported_drops;
     uint32_t tail, slot, dropped;
 
+#if AX_USE_EXTRAS
+    for (unsigned i = 0; i < 5 && (tail = ax_sysid_tail) != ax_sysid_head; ++i)
+#else
     while ((tail = ax_sysid_tail) != ax_sysid_head)
+#endif
     {
         slot = tail & (AX_SYSID_CAPACITY - 1u);
         printf("SL %u %d %d %d %d %d %d %u %d %d\r\n",
@@ -281,6 +317,7 @@ void AX_SYSID_PrintSamples(void)
         reported_drops = dropped;
     }
 }
+#endif
 #endif /* AX_SYSID_IMPLEMENTATION */
 
 #else

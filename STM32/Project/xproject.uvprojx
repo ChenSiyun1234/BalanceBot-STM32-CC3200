@@ -2410,7 +2410,7 @@
               <MiscControls></MiscControls>
               <Define>USE_STDPERIPH_DRIVER, STM32F10X_MD, AX_BOARD=1</Define>
               <Undefine></Undefine>
-              <IncludePath>..\Robot;..\Libraries\STM32F10x_StdPeriph_Driver\inc;..\Libraries\CMSIS\CM3\CoreSupport;..\Libraries\CMSIS\CM3\DeviceSupport\ST\STM32F10x;..\Driver;..\FreeRTOS\include;..\FreeRTOS\port\GCC\ARM_CM3;..\Driver\ax_oled;..\Driver\ax_mpu6050;..\Driver\ax_mpu6050\eMPL</IncludePath>
+              <IncludePath>..\Robot;..\Libraries\STM32F10x_StdPeriph_Driver\inc;..\Libraries\CMSIS\CM3\CoreSupport;..\Libraries\CMSIS\CM3\DeviceSupport\ST\STM32F10x;..\Driver;..\FreeRTOS\include;..\FreeRTOS\port\GCC\ARM_CM3;..\Driver\ax_oled;..\Driver\ax_mpu6050;..\Driver\ax_mpu6050\eMPL;..\Driver\ax_w25q;..\Driver\ax_can;..\Driver\ax_current;..\Driver\ax_icm42688</IncludePath>
             </VariousControls>
           </Cads>
           <Aads>
@@ -2578,6 +2578,56 @@
               <FileName>ax_vin.c</FileName>
               <FileType>1</FileType>
               <FilePath>..\Driver\ax_vin.c</FilePath>
+            </File>
+            <File>
+              <FileName>ax_spi.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\Driver\ax_spi.c</FilePath>
+            </File>
+            <File>
+              <FileName>ax_log.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\Driver\ax_w25q\ax_log.c</FilePath>
+            </File>
+            <File>
+              <FileName>ax_w25q.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\Driver\ax_w25q\ax_w25q.c</FilePath>
+            </File>
+            <File>
+              <FileName>ax_can.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\Driver\ax_can\ax_can.c</FilePath>
+            </File>
+            <File>
+              <FileName>ax_can_msg.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\Driver\ax_can\ax_can_msg.c</FilePath>
+            </File>
+            <File>
+              <FileName>ax_current.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\Driver\ax_current\ax_current.c</FilePath>
+            </File>
+            <File>
+              <FileName>ax_current_port.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\Driver\ax_current\ax_current_port.c</FilePath>
+            </File>
+            <File>
+              <FileName>ax_attitude.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\Driver\ax_icm42688\ax_attitude.c</FilePath>
+            </File>
+            <File>
+              <FileName>ax_icm42688.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\Driver\ax_icm42688\ax_icm42688.c</FilePath>
+            </File>
+            <File>
+              <FileName>ax_icm42688_port.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\Driver\ax_icm42688\ax_icm42688_port.c</FilePath>
             </File>
           </Files>
         </Group>
@@ -3100,7 +3150,7 @@
               <MiscControls></MiscControls>
               <Define>USE_STDPERIPH_DRIVER, STM32F10X_MD, AX_TIMING_PROBE=1, AX_BOARD=1</Define>
               <Undefine></Undefine>
-              <IncludePath>..\Robot;..\Libraries\STM32F10x_StdPeriph_Driver\inc;..\Libraries\CMSIS\CM3\CoreSupport;..\Libraries\CMSIS\CM3\DeviceSupport\ST\STM32F10x;..\Driver;..\FreeRTOS\include;..\FreeRTOS\port\GCC\ARM_CM3;..\Driver\ax_oled;..\Driver\ax_mpu6050;..\Driver\ax_mpu6050\eMPL</IncludePath>
+              <IncludePath>..\Robot;..\Libraries\STM32F10x_StdPeriph_Driver\inc;..\Libraries\CMSIS\CM3\CoreSupport;..\Libraries\CMSIS\CM3\DeviceSupport\ST\STM32F10x;..\Driver;..\FreeRTOS\include;..\FreeRTOS\port\GCC\ARM_CM3;..\Driver\ax_oled;..\Driver\ax_mpu6050;..\Driver\ax_mpu6050\eMPL;..\Driver\ax_w25q;..\Driver\ax_can;..\Driver\ax_current;..\Driver\ax_icm42688</IncludePath>
             </VariousControls>
           </Cads>
           <Aads>
@@ -3268,6 +3318,56 @@
               <FileName>ax_vin.c</FileName>
               <FileType>1</FileType>
               <FilePath>..\Driver\ax_vin.c</FilePath>
+            </File>
+            <File>
+              <FileName>ax_spi.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\Driver\ax_spi.c</FilePath>
+            </File>
+            <File>
+              <FileName>ax_log.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\Driver\ax_w25q\ax_log.c</FilePath>
+            </File>
+            <File>
+              <FileName>ax_w25q.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\Driver\ax_w25q\ax_w25q.c</FilePath>
+            </File>
+            <File>
+              <FileName>ax_can.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\Driver\ax_can\ax_can.c</FilePath>
+            </File>
+            <File>
+              <FileName>ax_can_msg.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\Driver\ax_can\ax_can_msg.c</FilePath>
+            </File>
+            <File>
+              <FileName>ax_current.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\Driver\ax_current\ax_current.c</FilePath>
+            </File>
+            <File>
+              <FileName>ax_current_port.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\Driver\ax_current\ax_current_port.c</FilePath>
+            </File>
+            <File>
+              <FileName>ax_attitude.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\Driver\ax_icm42688\ax_attitude.c</FilePath>
+            </File>
+            <File>
+              <FileName>ax_icm42688.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\Driver\ax_icm42688\ax_icm42688.c</FilePath>
+            </File>
+            <File>
+              <FileName>ax_icm42688_port.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\Driver\ax_icm42688\ax_icm42688_port.c</FilePath>
             </File>
           </Files>
         </Group>

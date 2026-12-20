@@ -12,6 +12,7 @@ enum {
    Service takes milliseconds, including wrap. Keep calling until idle or error.
    Mount starts a new session on the first write. Use the same size (1..48) until erased. */
 int AX_LOG_Mount(unsigned size, uint32_t now);
+unsigned AX_LOG_ServiceCost(void);   /* maximum chip selects for the next call */
 int AX_LOG_Service(uint32_t now);
 
 /* Single interrupt producer. 1 means queued, 0 means full or offline.

@@ -28,7 +28,12 @@
 #include "FreeRTOS.h"
 #include "task.h"
 #include "ax_imu_bus.h"
-#if AX_IMU_BUS != AX_IMU_BUS_SOFT
+#include "ax_board.h"
+#if AX_USE_CAN
+#include "ax_robot.h"
+#include "ax_can.h"
+#endif
+#if AX_USE_ICM42688 || AX_IMU_BUS != AX_IMU_BUS_SOFT
 #include "ax_balance.h"
 #endif
 
@@ -144,7 +149,7 @@ void DebugMon_Handler(void)
   */
 void SysTick_Handler(void)
 {
-#if AX_IMU_BUS != AX_IMU_BUS_SOFT
+#if AX_USE_ICM42688 || AX_IMU_BUS != AX_IMU_BUS_SOFT
     /* Keep the 1 ms check atomic with the two IMU interrupts. */
     uint32_t mask = __get_PRIMASK();
     __disable_irq();
@@ -153,6 +158,9 @@ void SysTick_Handler(void)
 #endif
     if (xTaskGetSchedulerState() != taskSCHEDULER_NOT_STARTED)
     {
+#if AX_USE_CAN
+       AX_CAN_Tick1ms(&ax_robot_vx, &ax_robot_vw);
+#endif
        xPortSysTickHandler();
     }
 }
