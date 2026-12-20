@@ -159,8 +159,6 @@ for comp in root.findall('components/comp'):
         elif pad.GetNumber():
             n, node = nodes[pin]
             pad.SetNet(n)
-            if pin in ('J4.1','J15.1','J16.3'):
-                pad.SetLocalZoneConnection(k.ZONE_CONNECTION_FULL)
             pad.SetPinFunction(node.get('pinfunction', ''))
             pad.SetPinType(node.get('pintype'))
 
@@ -227,328 +225,402 @@ def trace(*path, layer=F, w=.25, net=None):
             add_item(t)
 
 
-def jog(a, c, axis, run=None, **kw):
+def jog(a, c, axis, run, **kw):
     """One 45-degree shift between parallel runs. run is the first bend coordinate."""
     i = 0 if axis == 'x' else 1
-    x, y = xy(a)[::1-2*i]
-    u, v = xy(c)[::1-2*i]
+    x, y = xy(a)[:: 1 - 2 * i]
+    u, v = xy(c)[:: 1 - 2 * i]
     delta = abs(y - v)
     if not delta:
         trace(a, c, **kw)
         return
-    if run is None:
-        run = (x + u - (delta if u > x else -delta)) / 2
     end = run + (delta if u > x else -delta)
-    assert min(x, u)-1e-6 <= min(run, end) and max(run, end) <= max(x, u)+1e-6, (a, c)
-    trace(a, (run, y)[::1-2*i], (end, v)[::1-2*i], c, **kw)
+    assert min(x, u) - 1e-6 <= min(run, end) and max(run, end) <= max(x, u) + 1e-6, (a, c)
+    trace(a, (run, y)[:: 1 - 2 * i], (end, v)[:: 1 - 2 * i], c, **kw)
 
 
-def turn(a, c, axis, cut, **kw):
-    """Chamfer a single orthogonal corner."""
-    x, y = xy(a)
-    u, v = xy(c)
-    dx, dy = min(cut, abs(u-x), abs(v-y)), min(cut, abs(u-x), abs(v-y))
-    if x > u:
-        dx = -dx
-    if y > v:
-        dy = -dy
-    if axis == 'x':
-        trace(a, (u-dx, y), (u, y+dy), c, **kw)
-    else:
-        trace(a, (x, v-dy), (x+dx, v), c, **kw)
+def back(*path, w=0.25, net=None):
+    trace(*path, layer=B, w=w, net=net)
 
 
+def feed(*path, net=None):
+    back(*path, w=0.5, net=net)
 
-# The screw footprints approximate a circle with chords. Add a slightly
-# larger copper boundary to protect the full 3.50 mm disk between vertices.
+
+def pair(pin, x, y, dx=0, dy=1):
+    a = via(pin, x, y)
+    feed(a, via(pin, x + dx, y + dy), net=pin)
+    return a
+
+
+def ground(pin, x, y):
+    feed(pin, via('GND', x, y))
+
+
+# Both sets of XH contacts face each other. The two SOICs must
+# rotate with the shunts to preserve the sign of the differential input.
+for dref, m, r, u, sign in [('J10', 'J11', 'R15', 'U4', 1), ('J12', 'J13', 'R17', 'U5', -1)]:
+    back(dref + '.1', r + '.1', w=2)
+    back(m + '.1', r + '.2', w=2)
+    back(dref + '.6', m + '.6', w=2)
+    for j in range(2, 6):
+        trace(f'{dref}.{j}', f'{m}.{j}', w=0.5 if j in (2, 5) else 0.25)
+    x, y, _ = loc[r]
+    for a, pin, land in [(-sign, '.8', '.1'), (sign, '.1', '.2')]:
+        back(
+            r + land,
+            (x + a * 1.55, y),
+            (x + a * 0.35, y - sign * 1.2),
+            (x + a * 0.35, y - sign * 1.85),
+            (x + a * 1.395, y - sign * 2.895),
+            u + pin,
+        )
+    feed(u + '.2', u + '.3')
+    feed(u + '.6', u + '.7')
+feed('C9.1', 'U4.7')
+feed('C11.1', (0.72, 39.83), (0.42, 39.53), (0.42, 37.965), (1.4, 36.985), 'U5.6')
+ground('U4.2', 62.1, 27.385)
+ground('U5.2', -4.5, 35.715)
+ground('C9.2', 49.8, 27.385)
+feed('C11.2', (2.55, 41.73), via('GND', 3.6, 40.68))
+# Local series and RC networks, long axis on a common 2.54 mm grid.
+for pin, c, r in [(25, 'C5', 'R3'), (26, 'C10', 'R16'), (34, 'C12', 'R18')]:
+    x, y = pos(c + '.1')
+    back(f'U1.{pin}', c + '.1')
+    back(
+        c + '.1', (x + 0.82, y), (x + 1.095, y + 0.275), (x + 1.095, 15.4125), (x + 0.82, 15.6875), r + '.2'
+    )
+    ground(c + '.2', x, 14.65)
+for pin, r in [(27, 'R1'), (30, 'R11'), (32, 'R12')]:
+    back(f'U1.{pin}', r + '.1')
+back('U1.22', (5.88, 9.81), (5.88, 13.25), (6.2725, 13.6425), 'R8.2')
+jog('D1.1', 'C6.1', 'y', 19.5, layer=B, w=0.65)
+back('C6.1', 'U1.18', w=0.65)
+back('R14.1', 'J8.2')
+jog('R14.2', 'JP2.1', 'x', -0.25, layer=B)
+trace('J8.2', (-4.75, -4.1), (-5.85, -3), 'J9.2')
+trace('J8.3', (-2.25, -4.1), (-4.35, -2.0), (-4.35, 4), (-3.35, 5), 'J9.3')
+back('J8.3', (-2.25, -4.72), (-1.58, -4.05), (3.26, -4.05), 'JP2.2')
+jog('J9.2', 'D4.1', 'y', 8.68, layer=B)
+jog('J9.3', 'D4.2', 'y', 8.68, layer=B)
+jog('D4.1', 'U3.7', 'y', 12.34, layer=B)
+jog('D4.2', 'U3.6', 'y', 12.34, layer=B)
+back('R13.1', (-7.705, 16.1125), (-7.105, 15.5125), 'U3.8')
+feed('U3.3', 'C8.1')
+feed('C8.1', pair('+3V3', -4.565, 23.2, 1, 0))
+ground('C8.2', -6.465, 23.2)
+ground('U3.2', -5.835, 17.5)
+ground('D4.3', -5.2, 8.55)
+ground('R13.2', -9.85, 12.9)
+
+# Bypass and bulk capacitors, diode input and indicator feeds.
+ground('C6.2', 7.7, 20.05)
+feed('D1.2', pair('+5V', 5.5, 14.1, -1, 0))
+feed('R8.1', pair('+3V3', 10.4, 11.8175, 1, 0))
+feed('R2.1', pair('+3V3', 40.95, 11.8175, -1, 0))
+feed('C1.1', (14.8, -2.05))
+pair('+5V', 14.8, -2.05, 0.9, 0)
+ground('C1.2', 11.7, -5.5)
+feed('C2.1', (21.5, -6.45), pair('+5V', 22.9, -7.85, 0, -0.95))
+ground('C2.2', 21.3, -4.55)
+for x, c in [(36, 'C3'), (39, 'C4')]:
+    feed(c + '.1', (x, -3.2))
+    pair('+3V3', x - (0.45 if c == 'C3' else 0.9), -3.2, 0.9, 0)
+    ground(c + '.2', x, -7.6)
+feed('R6.1', (49, -7.6))
+pair('+5V', 48.375, -7.6, 1, 0)
+feed('R7.1', pair('+3V3', 52, -3.2, -1, 0))
+back('R6.2', (49.8, -4.5875), (50.4, -5.1875), via('R6.2', 50.4, -8.65))
+trace((50.4, -8.65), (54.5875, -8.65), (54.9375, -8.3), 'D2.2')
+back('R7.2', (54.64, -6.4125), via('R7.2', 54.9375, -6.115))
+trace((54.9375, -6.115), 'D3.2')
+trace('D2.1', 'D3.1', w=0.5)
+trace('D2.1', via('GND', 51.8, -7.5), w=0.5)
+
+# J18 feed turns below the last row to clear the ground contacts.
+feed('J18.5', 'J18.7', 'J18.9')
+feed('J18.9', (58.24, 10), pair('+5V', 63, 10, 1, 0))
+
+# Stitch the perimeter and the copper on either side of the test header.
+for x in (-10.6, 68.6):
+    for y in (11, 23, 35, 47):
+        via('GND', x, y)
+for x in (5, 41, 53):
+    via('GND', x, 52)
+via('GND', 60, -8)
+
+# Below the motor contacts, the analogue supply and the two current signals
+# run on the back. Keep the inner planes free of tracks.
+trace('U1.20', (4.52, 33.1), w=0.5)
+trace((4.3, 33.1), (5.2, 33.1), net='U5.6', w=0.5)
+pair('U5.6', 4.3, 33.1, 0.9, 0)
+feed((4.3, 33.1), (4.3, 35.065), (3.65, 35.715), 'U5.7')
+feed(
+    'U1.20',
+    (4.52, 26.2),
+    (6.14, 27.82),
+    (16.1, 27.82),
+    (18.72, 25.2),
+    (52.185, 25.2),
+    (53.1, 26.115),
+    'U4.6',
+)
+for x in (53.1, 54.1):
+    via('U4.6', x, 26.115)
+trace('U1.38', (54.6, 15.53), (54.6, 25.615), (54.1, 26.115), (53.1, 26.115), w=0.5)
+trace('U1.38', (41.61, 2.54), 'J17.10', layer=P, w=0.5)
+back('U4.5', (55.525, 23.5), (52.325, 20.3), (18.72, 20.3), (17.22, 18.8), 'R16.1')
+back(
+    'U5.5',
+    (3.8, 38.255),
+    (4.255, 37.8),
+    (7.2, 37.8),
+    (9, 36),
+    (9, 29.4),
+    (9.9, 28.5),
+    (30.29, 28.5),
+    via('U5.5', 31.19, 27.6),
+)
+trace((31.19, 27.6), via('U5.5', 31.19, 17.5125), net='U5.5')
+back((31.19, 17.5125), 'R18.1')
+
+# The upper SPI connector has reversed pin order. Only MISO crosses on B.
+for i in range(3):
+    trace(f'J5.{i + 3}', f'J14.{5 + 2 * i}')
+for i in range(2):
+    jog(f'J16.{2 - i}', f'J5.{3 + i}', 'y', 34.5 - i * 1.05)
+back('J16.4', (17.21, 36), (19.21, 38), (32.27, 38), (34.27, 40), 'J5.5')
+trace('J1.8', (46.66, 43.2), (44.7, 45.16), 'JP1.1')
+trace('J5.7', (42.75, 49.9), (46.5, 49.9), (47.3, 49.1), 'JP1.3')
+trace('U1.7', (37.77, 24.1), (37.77, 45.54), 'J5.6')
+
+# Header lanes between the flash and the MPU socket.
+trace('U1.12', (24.84, 25.4), (21.02, 29.22), (21.02, 49.46), (24.11, 52.55), 'J14.1')
+back('J16.5', (14.67, 36), (20.67, 42), via('J16.5', 27.92, 42))
+trace((27.92, 42), (27.92, 54.12), (28.72, 54.92), (35.54, 54.92), 'J14.11')
+trace('U1.13', via('U1.13', 22.3, 26.6))
+back(
+    (22.3, 26.6),
+    (32.6, 26.6),
+    (35.23, 29.23),
+    (35.23, 41.4),
+    (39.08, 45.25),
+    via('U1.13', 46, 45.25),
+    net='U1.13',
+)
+trace((46, 45.25), 'JP1.2')
+back('J14.3', (29.15, 51.15), (41.3, 51.15), (46, 46.45), (46, 45.25))
+back('J5.6', (35.01, 48.3), (22.85, 48.3), (22.3, 48.85), (22.3, 54.38), 'J14.2')
+
+# OLED and two wire sensors
+for i in range(2):
+    x = pos(f'U1.{23 + i}')[0]
+    u = x + 3.81
+    h = 14.8 - 1.05 * i
+    trace(
+        f'U1.{23 + i}',
+        (x, h),
+        (u, h + 3.81),
+        (u, 37 - 1.05 * i),
+        (x + 7.67, 40.86 - 1.05 * i),
+        f'J4.{3 + i}',
+    )
+    j = f'J1.{3 + i}'
+    v = 33.73 + 2.54 * i
+    trace(f'U1.{35 + i}', (v + 6.35, 10.1 + 1.05 * i), (v, 16.45 + 1.05 * i), (v, 29.72), j)
+
+# SPI from the controller. Each lane is centred between two controller pins.
+trace('U1.31', (28.2, 10.35), (24.48, 10.35), (21.03, 13.8), (21.03, 26.13), 'J16.4')
+back('R11.2', via('R11.2', 26.11, 13.6425))
+back('R12.2', via('R12.2', 28.65, 13.6425))
+trace((26.11, 13.6425), (26.11, 26.13), 'J16.2')
+trace((28.65, 13.6425), (28.65, 27.18), (25.88, 29.95), 'J16.1')
+
+# CAN transceiver and rear probe
+back('U3.1', via('U3.1', -8.5, 19.075))
+trace((-8.5, 19.075), (-7.725, 18.3), (8.5, 18.3), (12.14, 21.94), 'U1.17')
+back('U3.4', via('U3.4', -1.8, 19.075))
+trace((-1.8, 19.075), (4.825, 19.075), (8.33, 22.58), via('U3.4', 8.33, 26.3), net='U3.4')
+back('U1.16', (12.25, 26.3), (8.33, 26.3))
+trace((8.33, 26.3), (8.33, 50.3), (12.95, 54.92), (25.38, 54.92), 'J14.4')
+back(
+    'R8.2',
+    (7.06, 14.6),
+    (7.25, 14.79),
+    (7.25, 18.5),
+    (5.79, 19.96),
+    (5.79, 24.83),
+    (7.91, 26.95),
+    via('R8.2', 14.67, 26.95),
+)
+trace((14.67, 26.95), 'J16.5')
+back('U1.17', (12.14, 11.6), (10.87, 10.33), via('U1.17', 10.87, 1.7))
+trace((10.87, 1.7), (11.3, 1.27), (31.19, 1.27), 'J17.8')
+
+# Encoder pairs
+trace('U1.14', (17.9, 22.01), (17.9, 13.8), (15.95, 11.85), (15.95, 7.85), (9.3, 1.2), 'J7.1')
+trace('U1.15', (17.22, 16.2), (13.41, 12.39), via('U1.15', 13.41, 6.25))
+
+back((13.41, 6.25), (13.41, 1.57), 'J7.2')
+back('U1.10', (27.65, 21.6), via('U1.10', 20, 21.6))
+back('U1.11', (25.81, 22.3), via('U1.11', 19.4, 22.3))
+trace(
+    (20, 21.6),
+    (20, 13.4),
+    (21.03, 12.37),
+    (21.03, 7.34),
+    (19.34, 5.65),
+    via('U1.10', 17.9, 5.65),
+    net='U1.10',
+)
+trace((19.4, 22.3), (18.55, 21.45), via('U1.11', 18.55, 6.31), net='U1.11')
+back((17.9, 5.65), (15.95, 3.7), (15.95, 1.57), 'J7.3')
+back((18.55, 6.31), (18.55, 1.63), 'J7.4')
+back(
+    'R3.1',
+    (13.9, 17.5125),
+    (13.41, 17.0225),
+    (13.41, 7.6),
+    (13.91, 7.1),
+    (20.41, 7.1),
+    (21.03, 6.48),
+    (21.03, 1.57),
+    'J7.5',
+)
+
+# Front test sockets
+trace('U1.26', 'J17.2')
+trace('J17.3', (22.22, 5), (34.54, 5), (37.54, 8), 'U1.34')
+trace('J17.5', (26.69, 4.39), (38.84, 4.39), (40.08, 5.63), 'U1.35')
+trace('J17.6', (28.63, 3.79), (39.6, 3.79), (42.62, 6.81), 'U1.36')
+trace('U1.33', (33.72, 7.35), via('U1.33', 28.65, 7.35))
+trace('U1.9', (32.46, 14.2), via('U1.9', 31.19, 12.93))
+for pin, x, y, j in [('U1.33', 28.65, 7.35, 'J3.2'), ('U1.9', 31.19, 12.93, 'J3.3')]:
+    back((x, y), (x, 1.77), (x + 0.5, 1.27), (x + 1.74, 1.27), (x + 2.24, 0.77), (x + 2.24, -4.64), j)
+trace('U1.29', (27.37, 6.1), via('U1.29', 34.45, 6.1))
+back((34.45, 6.1), (37.3, 6.1), (39.78, 3.62), 'J7.13')
+trace('U1.37', (45.16, 7.94), (38.49, 1.27), (36.27, 1.27), 'J17.9')
+trace('U1.8', via('U1.8', 35, 16.7))
+back((35, 16.7), (33.73, 15.43), via('J7.10', 33.73, 1.95), net='J7.10')
+trace((33.73, 1.95), (33.73, 1.57), 'J7.10')
+
+# HC-05
+back(
+    'R1.2',
+    (20.7, 13.6425),
+    (21.03, 13.3125),
+    (21.03, 8.23),
+    (23.57, 5.69),
+    (23.57, 0.9),
+    via('R1.2', 23.27, 0.6),
+)
+back('U1.28', (26.11, 4.82), (26.11, 0.9), via('U1.28', 25.81, 0.6))
+trace((23.27, 0.6), (23.27, -0.7), (24.57, -2), (49.85, -2), (56.55, 4.7), (62.61, 4.7), 'J2.2')
+trace((25.81, 0.6), (25.81, -0.7), (26.41, -1.3), via('U1.28', 49.55, -1.3), net='U1.28')
+back((49.55, -1.3), (50.6, -1.3), (55.9, 4), (60.77, 4), 'J2.3')
+
+# Console and mode select
+back('R2.2', via('R2.2', 41.25, 13.6425))
+trace((41.25, 13.6425), (41.25, 20.16), 'U1.7')
+trace('U1.6', (44.31, 28.1), (62.44, 28.1), 'J15.2')
+
+# Keep the four vias on the same 45 degree shifts to clear the socket outline.
+for i in range(4):
+    pin = f'U1.{4 - i}'
+    u = 43.89 + 2.54 * i
+    turn = via(pin, u + 0.82, 19.1)
+    trace(pin, (u + 1.27, 19.55), turn)
+    back(turn, (u, 18.28), net=pin)
+back((43.89, 18.28), (43.89, 3.29), (41.05, 0.45), (41.05, -0.45), (40.3, -1.2), (35.9, -1.2), 'J7.11')
+back((46.43, 18.28), (46.43, 3.05), via('J7.12', 45.08, 1.7), net='J7.12')
+trace((45.08, 1.7), (39.62, 1.7), (37.92, 0), 'J7.12')
+trace('U1.5', (42.62, 17.7), (46.43, 13.89), (46.43, 0.97), 'J7.16')
+back((48.97, 18.28), (48.97, 4.11), 'J7.15')
+back((51.51, 18.28), (51.51, 2.41), (47.9, -1.2), (43.52, -1.2), 'J7.14')
+
+# Screw head clearance is measured to the chords, including between vertices.
 import math
-def reserve(name, layers, poly):
+
+
+def clearance(name, layers, vertices, hardware=False):
     z = k.ZONE(b)
     z.SetIsRuleArea(True)
     z.SetZoneName(name)
     z.SetLayerSet(layers)
-    z.SetDoNotAllowTracks(True)
-    z.SetDoNotAllowVias(True)
+    z.SetDoNotAllowTracks(hardware)
+    z.SetDoNotAllowVias(hardware)
     z.SetDoNotAllowZoneFills(True)
-    z.SetDoNotAllowPads(name.startswith('HC-05'))
+    z.SetDoNotAllowPads(False)
     z.SetDoNotAllowFootprints(False)
-    z.AddPolygon(k.VECTOR_VECTOR2I([point(*q) for q in poly]))
+    z.AddPolygon(k.VECTOR_VECTOR2I([point(*q) for q in vertices]))
     add_item(z)
 
-for ref,(x,y) in g.HOLES.items():
-    reserve(ref+' hardware', k.LSET.ExternalCuMask(),
-            [(x+3.6*math.cos(i*math.pi/24), y+3.6*math.sin(i*math.pi/24)) for i in range(48)])
-# Vertical HC-05: antenna at the free end, approx 48 mm above F.Cu.
-reserve('HC-05 outer edge', k.LSET.AllCuMask(4),
-        [(66,-10.5),(70,-10.5),(70,8),(66,8)])
 
-def back(*path,w=.25,net=None):
-    trace(*path, layer=B, w=w, net=net)
+def rectangle(left, front, right, rear):
+    return [(left, front), (right, front), (right, rear), (left, rear)]
 
-def feed(*path,net=None):
-    back(*path,w=.5,net=net)
 
-def pair(pin,x,y,dx=0,dy=1):
-    a=via(pin,x,y)
-    feed(a,via(pin,x+dx,y+dy),net=pin)
-    return a
+def window(name, box, side=None):
+    layers = k.LSET.ExternalCuMask()
+    if side is not None:
+        layers = k.LSET()
+        layers.AddLayer(side)
+    clearance(name, layers, rectangle(*box))
 
-def ground(pin,x,y):
-    feed(pin,via('GND',x,y))
 
-# Both sets of XH contacts face each other. The two SOICs must
-# rotate with the shunts to preserve the sign of the differential input.
-for d,m,r,u,s in [('J10','J11','R15','U4',1),('J12','J13','R17','U5',-1)]:
-    back(d+'.1',r+'.1',w=2)
-    back(m+'.1',r+'.2',w=2)
-    back(d+'.6',m+'.6',w=2)
-    for j in range(2,6):
-        trace(f'{d}.{j}',f'{m}.{j}',w=.5 if j in (2,5) else .25)
-    x,y,_=loc[r]
-    for a,pin,land in [(-s,'.8','.1'),(s,'.1','.2')]:
-        back(r+land,(x+a*1.55,y),(x+a*.35,y-s*1.2),
-             (x+a*.35,y-s*1.85),(x+a*1.395,y-s*2.895),u+pin)
-    feed(u+'.2',u+'.3')
-    feed(u+'.6',u+'.7')
-feed('C9.1','U4.7')
-feed('C11.1',(1.55,39.16),(.9,38.51),(.9,37.485),(1.4,36.985),'U5.6')
-ground('U4.2',62.1,27.385)
-ground('U5.2',-4.1,35.715)
-ground('C9.2',49.75,27.385)
-feed('C11.2',(2.95,41.73),(3.85,40.83),via('GND',3.85,40.35))
-# Local series and RC networks, long axis on a common 2.54 mm grid.
-for pin,c,r in [(25,'C5','R3'),(26,'C10','R16'),(34,'C12','R18')]:
-    x,y=pos(c+'.1')
-    back(f'U1.{pin}',c+'.1')
-    back(c+'.1',(x+.82,y),(x+1.095,y+.275),(x+1.095,15.4125),
-         (x+.82,15.6875),r+'.2')
-    ground(c+'.2',x,14.65)
-for pin,r in [(27,'R1'),(30,'R11'),(32,'R12')]:
-    back(f'U1.{pin}',r+'.1')
-back('U1.22',(7.06,10.20),(5.88,11.38),(5.88,13.25),(6.2725,13.6425),'R8.2')
-trace('U1.26','J17.2')
-trace('J17.3',(19.76,3.8),(20.29,4.33),(33.67,4.33),(37.54,8.2),'U1.34')
-
-# Input bulk and bypass. Use individual pairs to reach the two power planes.
-feed('C1.1',(14.8,-4.65),(15.55,-3.9),pair('+5V',15.55,-3.25,0,1))
-ground('C1.2',9.2,-3.65)
-for c in ['C2','C3','C4','R6','R7']:
-    x,y=pos(c+'.1')
-    dy=1 if y>-5.5 else -1
-    if c=='C4':
-        feed(c+'.1',(x,y+.7),(x-.5,y+1.2),pair(c+'.1',x-.5,y+1.32,0,.9))
-    else:
-        feed(c+'.1',pair(c+'.1',x,y+dy*1.3,0,dy))
-    if c[0]=='C':
-        x,y=pos(c+'.2')
-        if c=='C2':
-            ground(c+'.2',x-1.68,y)
-        else:
-            ground(c+'.2',x,y-dy*1.25)
-feed('D1.2',pair('+5V',5.5,14.9,-1,0))
-jog('D1.1','C6.1','y',19.5,layer=B,w=.65)
-back('C6.1','U1.18',w=.65)
-ground('C6.2',6.18,21.15)
-for p,dx in [('R8.1',4.6),('R2.1',-1.35)]:
-    x,y=pos(p)
-    feed(p,pair('+3V3',x+dx,y,1 if dx>0 else -1,0))
-# LED anodes
-back('R6.2',(49.8,-4.5875),(50.4,-5.1875),via('R6.2',50.4,-7.5))
-trace((50.4,-7.5),(50.4,-8.0),(51.4,-9),(54.2375,-9),(54.9375,-8.3),'D2.2')
-back('R7.2',(54.9375,-6.4125),via('R7.2',55.2375,-6.1125))
-jog((55.2375,-6.1125),'D3.2','y',-5.71)
-# Analogue supply from Blue Pill. Isolated from the driver's +3V3.
-feed('U1.20',(2.5,21.85),(2.5,8.36),(4.36,6.50),(45.57,6.50),'U1.38')
-feed('J17.10',(37.54,6.50))
-trace('U1.20',(4.52,33.15),w=.5)
-trace((4.15,33.15),(5.05,33.15),net='U5.6',w=.5)
-pair('U5.6',4.15,33.15,.9,0)
-feed((4.15,33.15),(4.15,36.465),(3.63,36.985),'U5.6')
-trace('U1.38',(47.7,12.3),(54.1,18.7),
-      pair('U4.6',54.1,26.115,0,1),(54.1,27.115),w=.5)
-feed('U4.6',(54.1,26.115))
-# CAN pair compresses to 0.8 mm pitch around the left front screw.
-for pin,x in [(2,-5.15),(3,-4.35)]:
-    a,c=f'J8.{pin}',f'J9.{pin}'
-    u=pos(a)[0]
-    v=pos(c)[0]
-    back(a,(u,-3.95),(x,-3.95+abs(u-x)),(x,5.1-abs(v-x)),(v,5.1),c)
-back('R14.1','J8.2')
-jog('R14.2','JP2.1','x',-0.25,layer=B)
-trace('J8.3',(-2.25,-4.72),(-1.58,-4.05),(3.26,-4.05),'JP2.2')
-jog('J9.2', 'D4.1','y',8.68,layer=B)
-jog('J9.3','D4.2','y',8.68,layer=B)
-jog('D4.1','U3.7','y',12.34,layer=B)
-jog('D4.2','U3.6','y',12.34,layer=B)
-back('R13.1',(-7.705,16.1125),(-7.105,15.5125),'U3.8')
-feed('U3.3','C8.1')
-feed('C8.1',pair('+3V3',-4.565,23.2,1,0))
-ground('C8.2',-6.465,23.2)
-ground('U3.2',-5.835,17.5)
-ground('D4.3',-5.2,8.55)
-
-# Both analogue outputs have their own corridor along the controller.
-back('U4.5',(54.5,24.845),(54.15,24.495),(54.15,22.35),(51.8,20),
-     (18.42,20),(17.22,18.8),'R16.1')
-back('U5.5',(3.85,38.255),(4.305,37.8),(7.2,37.8),(8.7,36.3),(8.7,30),
-     (10.8,27.9),(10.8,23.24),(12.57,21.47),via('U5.5',37.54,21.47))
-trace((37.54,21.47),via('U5.5',37.54,18.95),net='U5.5')
-back((37.54,18.95),'R18.1')
-
-# One continuous ground reference and two single polygon feeds.
-def pour(layer,name,vertices,priority=0):
-    z=k.ZONE(b)
+def pour(layer, name, vertices, priority=0):
+    z = k.ZONE(b)
     z.SetLayer(layer)
     z.SetNet(nets[name])
     z.SetAssignedPriority(priority)
-    z.SetLocalClearance(nm(.21))
-    z.SetMinThickness(nm(.2))
-    z.SetThermalReliefGap(nm(.25))
-    z.SetThermalReliefSpokeWidth(nm(.3))
-    z.SetPadConnection(k.ZONE_CONNECTION_FULL if layer in (G,P) else k.ZONE_CONNECTION_THT_THERMAL)
+    z.SetLocalClearance(nm(0.25))
+    z.SetMinThickness(nm(0.6 if layer in (F, B) else 0.25))
+    z.SetThermalReliefGap(nm(0.25))
+    z.SetThermalReliefSpokeWidth(nm(0.30))
+    z.SetPadConnection(k.ZONE_CONNECTION_THT_THERMAL)
     z.SetIslandRemovalMode(k.ISLAND_REMOVAL_MODE_ALWAYS)
     z.AddPolygon(k.VECTOR_VECTOR2I([point(*q) for q in vertices]))
     add_item(z)
 
-for layer in (F,G,P,B):
-    pour(layer,'GND',[(xmin,ymin),(xmax,ymin),(xmax,ymax),(xmin,ymax)])
-pour(P,'+5V',[(3,15),(3,8),(6,5),(6,-7),(8,-9),(17,-9),(18,-10),
-    (64,-10),(65.9,-8.1),(65.9,-2),(61,2.9),(61,15),(58.5,17.5),(54,17.5),
-    (53,16.5),(53,-5),(52,-6),(27,-6),(25.8,-4.8),(25.8,.4),(24.8,1.4),
-    (14,1.4),(9,6.4),(9,15),(7,17),(5,17)],1)
-# At the filters keep In2 ground below both lands, including fill clearance.
-# Separate reference areas for the two B.Cu outputs.
-pour(P,'+3V3',[(26.1,-4.6),(27.2,-5.7),(51.7,-5.7),(52.7,-4.7),
-    (52.7,16.7),(53.8,17.8),(58,17.8),(58,22.4),(57,23.4),(55.4,23.4),
-    (55,23),(55,21.5),(52.5,19),(40.84,19),(38.60,16.76),
-    (36,16.76),(34.26,18.5),(19.99,18.5),(18.25,16.76),(16.4,16.76),
-    (16.15,17.01),(16.15,18.6),(17.9,20.35),(41.4,20.35),(44.4,23.35),
-    (44.4,26),(42.4,28),(32,28),(26,34),(26,47),(24,49),(14,49),(11,46),
-    (11,29.5),(13,27.5),(13,26),(14,25),(38.3,25),(39.3,24),(39.3,22.5),
-    (37.88,21.08),(14,21.08),(13,20.08),(9,20.08),(8,21.08),(8,23),
-    (7,24),(-6,24),(-7,23),(-7,20),(-6,19),(7,19),(10,16),
-    (10,10),(12,8),(13,8),(13,15.5),(13.72,16.22),(16.1,16.22),(16.32,16.44),(18.12,16.44),
-    (18.34,16.22),(36.42,16.22),(36.64,16.44),(38.44,16.44),(38.66,16.22),(38.85,16.22),
-    (39.4,15.67),(39.4,8),(40,7.4),(40,6),(37,3),(27.1,3),(26.1,2)],2)
 
-# Match the logic analyser header to the SPI contact order. The flash clock
-# and MOSI lanes share one 45 degree translation. MISO passes on F.Cu.
-for j,pin in enumerate(('J5.3','J5.4','J5.5')):
-    trace(pin, f'J14.{5+2*j}')
-jog('J16.2','J5.3','y',34.9,layer=B)
-jog('J16.1','J5.4','y',33.85,layer=B)
-trace('J16.4',(32.61,45.35),(33.12,45.35),'J5.5')
+for ref, (x, y) in g.HOLES.items():
+    clearance(
+        ref + ' hardware',
+        k.LSET.ExternalCuMask(),
+        [(x + 3.6 * math.cos(i * math.pi / 24), y + 3.6 * math.sin(i * math.pi / 24)) for i in range(48)],
+        hardware=True,
+    )
 
-# SPI1 out of the controller. Hold clock and data launches on the same
-# centre lines as their source resistors and cross the socket row in the gaps.
-for r in ('R11.2','R12.2'):
-    back(r,via(r,pos(r)[0],18.8))
-trace((27.38,18.8),(27.38,20.6),(26.11,21.87),(26.11,26.13),'J16.2')
-trace((32.46,18.8),(32.46,19.6),(31.19,20.87),(31.19,24.95),
-      (26.19,29.95),'J16.1')
-trace('U1.31',(29.92,15.08),(23.57,21.43),(23.57,25.13),
-      (20.1,28.6),(18.56,28.6),'J16.4')
+# Copper stays out of the pin rows and the routed middle. Both faces use the same
+# frames for the sockets; the front edge is filled on the component side.
+window('Motor B', (-8.6, 29.4, 7.6, 45.5))
+window('Motor A', (50, 30.2, 66.6, 45.5))
+window('Sensors', (7.6, 30.2, 50, 52))
+window('Logic test', (7.6, 52, 39.5, 57.7))
+window('Controller', (3.4, 6.5, 60.5, 30.2))
+window('Sense A', (60.5, 23.3, 63.6, 30.2))
+window('UART', (63.6, 23.3, 68.8, 26.9))
+window('Driver row', (7.6, -4, 66, 6.5))
+window('Radio', (63, -9, 66, -4))
+window('CAN sockets', (-9.6, -7.4, 7.6, 8.6), F)
+window('Sonar', (22, -9, 34, -4), F)
+window('Power lights', (47.6, -9, 56.2, -4), F)
+window('CAN', (-10.7, 8.6, 3.4, 24.4), B)
+window('CAN sockets', (-10.7, -7.4, 7.6, 8.6), B)
+window('CAN terminator', (-6.2, -9, 7.6, -7.4), B)
+window('Auxiliary feed', (60.5, 6.5, 66, 12), B)
+window('Power input', (7.6, -9, 56.2, -4), B)
 
+for layer in (F, G, P, B):
+    pour(layer, 'GND', rectangle(xmin, ymin, xmax, ymax))
 
-# Remaining low-current signals. Explicit vertices, including all transitions
-# between the external layers. '*' denotes a tap on the same net.
-V='via'
-def signal(pin, dest, layer, *path):
-    if dest!='*':
-        assert netof(pin).GetNetname()==netof(dest).GetNetname()
-    points=[]
-    for vertex in path:
-        if vertex==V:
-            trace(*points,layer=layer,net=pin)
-            points=[via(pin,*points[-1])]
-            layer=F if layer==B else B
-        else:
-            points.append(vertex)
-    trace(*points,layer=layer,net=pin)
+# Both supplies are rectangles joined edge to edge. Their borders run midway
+# between pins, and the controller supply passes outside them.
+pour(P, '+5V', [(3, -10), (67, -10), (67, 12), (62, 12), (62, -5),
+                (26, -5), (26, 4), (6, 4), (6, 15), (3, 15)], 2)
+pour(P, '+3V3', [(-8, 15), (6, 15), (6, 4), (26, 4), (26, -5), (54, -5), (54, -2), (31, -2),
+                 (31, 10), (58, 10), (58, 27), (43, 27), (43, 49), (10, 49), (10, 28), (-8, 28)], 1)
 
-signal('J1.8', 'JP1.1', F, 'J1.8', (46.66, 44.64), (44.7, 46.6), 'JP1.1')
-signal('J5.7', 'JP1.3', F, (39.4, 46.5), (42.8, 49.9), (46.5, 49.9), (47.3, 49.1), 'JP1.3')
-signal('U1.7', 'J5.6', F, 'U1.7', (37.54, 26.47), (37.77, 26.70), (37.77, 45.54), (36.81, 46.5))
-signal('R2.2', '*', B, (42.6, 13.6), (42.6, 14.7), V, (42.6, 19.3), (38.03, 23.87), 'U1.7')
-signal('J14.2', '*', B, (24.1, 56.2), (25.4, 54.9), (25.4, 53.2), (30.5, 48.1), (35.21, 48.1), (36.81, 46.5))
-signal('R8.2', 'J16.5', B, (7.1, 13.6), (7.1, 14.6), V, (15.95, 23.45), (15.95, 28.65), (14.7, 29.9))
-signal('J14.11', '*', F, (36.8, 53.7), (35.9, 53.7), (34.7, 54.9), (28.7, 54.9), (27.9, 54.1), (27.9, 43.2), (14.7, 30.0), (14.7, 29.9))
-signal('J1.3', 'U1.35', F, 'J1.3', (36.3, 27.61), (36.3, 13.8), (40.08, 10.02), 'U1.35')
-signal('J17.5', '*', F, 'J17.5', (26.14, 3.84), (35.29, 3.84), 'U1.35')
-signal('J1.4', 'U1.36', B, 'J1.4', (36.5, 27.2), (38.9, 24.8), (38.9, 21.9), V, (38.9, 15.5), (39.6, 14.8), V, (39.6, 11.5), (42.47, 8.63), 'U1.36')
-signal('J17.6', '*', B, 'J17.6', (27.38, 2.68), (30.4, 5.7), V, (31.2, 6.5), (31.2, 9.7), (32.3, 10.8), (38.3, 10.8), V, (39.5, 12.0), (39.6, 12.0))
-signal('U1.13', 'JP1.2', B, 'U1.13', (27.3, 28.87), (27.3, 31.0), (41.55, 45.25), (44.95, 45.25), (46.0, 46.3), V, 'JP1.2')
-signal('J14.3', '*', B, (26.6, 53.7), (31.3, 49.0), (41.4, 49.0), (43.1, 47.3), (43.1, 45.25))
-signal('J14.1', 'U1.12', B, (24.1, 53.7), (24.1, 48.9), (21.1, 45.9), (21.1, 29.2), V, (21.1, 28.6), (24.8, 24.9), (24.8, 23.87))
-signal('U1.23', 'J4.3', F, 'U1.23', (9.6, 15.3), (16.54, 22.24), V, (16.0, 22.78), (16.0, 43.13), 'J4.3')
-signal('U1.24', 'J4.4', F, 'U1.24', (15.5, 11.99), (15.5, 18.6), (19.14, 22.24), V, (18.5, 22.88), (18.5, 43.09), 'J4.4')
-signal('U3.4', 'U1.16', B, (-3.3, 19.1), (-2.6, 19.1), (4.0, 25.7), (7.7, 25.7), V, (12.85, 25.7), 'U1.16')
-signal('J14.4', '*', F, (26.6, 56.2), (25.3, 54.9), (25.3, 42.3), (13.4, 30.4), (13.4, 26.25), (12.85, 25.7))
-signal('U3.1', 'U1.17', B, (-7.1, 19.1), (-8.6, 19.1), V, (7.37, 19.1), 'U1.17')
-signal('J17.8', '*', F, 'J17.8', (32.34, 2.54), (30.8, 1.0), (30.8, -0.5), (30.1, -1.2), (8.3, -1.2), (5.8, 1.3), (5.8, 14.2), (6.4, 14.8), (6.4, 19.1))
-signal('U1.14', 'J7.1', F, 'U1.14', (10.8, 14.91), (10.8, 2.6), (9.3, 1.1), 'J7.1')
-signal('U1.15', 'J7.2', F, 'U1.15', (8.4, 15.05), (8.4, 3.4), V, (11.8, 0.0))
-signal('U1.10', 'J7.3', B, 'U1.10', (28.00, 21.95), (21.5, 21.95), (21.2, 22.25), V, (16.0, 17.05), (16.0, 1.32), (14.68, 0.0), (14.38, 0.0))
-signal('U1.11', 'J7.4', B, 'U1.11', (26.12, 22.61), (22.9, 22.61), V, (18.5, 18.21), (18.5, 1.6), (16.9, 0.0))
-signal('R3.1', 'J7.5', B, 'R3.1', (13.8, 17.5125), (13.5, 17.2125), (13.5, 7.4), V, (15.25, 5.65), V, (17.0, 3.9), (17.8, 3.9), (18.5, 3.2), (18.5, 1.0), (19.5, 0.0))
-signal('U1.1', 'J7.14', F, (52.8, 23.87), (52.8, 18.6), V, (52.8, 16.2), V, (48.9, 12.3), (48.9, 6.5), (42.4, 0.0), (42.3, 0.0))
-signal('U1.2', 'J7.15', F, (50.2, 23.87), (50.2, 15.7), (46.4, 11.9), (46.4, 5.0), V, (46.4, 1.5), (44.9, 0.0))
-signal('U1.3', 'J7.12', F, (47.7, 23.87), (47.7, 13.9), (43.88, 10.08), (43.88, 8.16), (38.8, 3.08), (38.8, 1.6), (37.2, 0.0))
-signal('U1.4', 'J7.11', F, 'U1.4', (45.16, 13.46), (41.34, 9.64), (41.34, 8.18), (36.2, 3.04), (36.2, 1.5), 'J7.11')
-signal('U1.5', 'J7.16', F, 'U1.5', (44.45, 22.04), (44.45, 14.25), V, (48.9, 9.8), (48.9, 1.5), 'J7.16')
-signal('U1.8', 'J7.10', F, (35.0, 23.87), (35.0, 11.5), V, (35.0, 10.9), (36.27, 9.63), (36.27, 7.99), V, (33.7, 5.42), V, (33.7, 1.5), (32.2, 0.0))
-signal('U1.29', 'J7.13', B, 'U1.29', (26.18, 7.29), (44.80, 7.29), V, (44.80, 5.00), (39.8, 0.0))
-signal('U1.37', 'J17.9', F, 'U1.37', (42.05, 5.52), (42.05, 5.05), V, (38.2, 1.2), (36.34, 1.2), 'J17.9')
-signal('U1.6', 'J15.2', F, 'U1.6', (43.7, 20.25), (43.7, 19.3), V, (54.7, 19.3), (56.1, 20.7), (60.2, 20.7), (65.0, 25.5))
-signal('U1.33', 'J3.2', F, 'U1.33', (31.77, 5.4), (31.2, 5.4), V, (31.2, 0.7), (30.9, 0.4), (30.9, -1.2), (31.0, -1.3), V, (31.0, -4.5), (27.7, -7.8))
-signal('U1.9', 'J3.3', F, (32.5, 23.87), (32.5, 20.3), (33.2, 19.6), (33.2, 18.6), (30.3, 15.7), V, (29.2, 14.6), V, (29.2, 12.8), (26.1, 9.7), (26.1, 5.45), (25.65, 5.00), (24.65, 5.00), V, (24.65, 4.25), (23.5, 3.1), (23.5, 0.6), (23.3, 0.4), (23.3, -0.8), (30.3, -7.8))
-signal('R1.2', 'J2.2', B, (19.8, 13.6), (21.2, 13.6), (27.1, 19.5), (33.55, 19.5), (36.45, 16.6), (49.9, 16.6), (63.7, 2.8), (64.5, 2.8))
-signal('U1.28', 'J2.3', F, 'U1.28', (25.24, 5.69), (25.3, 5.69), V, (26.1, 4.89), (26.1, 0.7), (25.9, 0.5), (25.9, -0.5), (27.4, -2.0), (35.3, -2.0), (35.8, -1.5), (54.1, -1.5), (56.4, -3.8), (60.4, -3.8), (64.5, 0.3))
-
-
-# Reference stitching, regular perimeter rows plus the unobstructed grid sites.
-for x in [5, 11, 17, 23, 35, 41, 47, 53, 59, 65]:
-    via('GND',x,58)
-for x in [-10.5, 68.5]:
-    via('GND',x,54)
-for x in [-7, 17, 33, 65]:
-    via('GND',x,51)
-for x in [-10.5, 68.5]:
-    via('GND',x,48)
-for x in [9, 33, 41, 49]:
-    via('GND',x,43)
-for x in [-10.5, 68.5]:
-    via('GND',x,42)
-for x in [-10.5, 68.5]:
-    via('GND',x,36)
-for x in [33, 41, 49]:
-    via('GND',x,35)
-for x in [-10.5, 68.5]:
-    via('GND',x,30)
-for x in [-7, 1, 9, 17, 33, 41, 65]:
-    via('GND',x,27)
-for x in [-10.5, 68.5]:
-    via('GND',x,24)
-for x in [41, 65]:
-    via('GND',x,19)
-for x in [68.5]:
-    via('GND',x,18)
-for x in [-10.5, 68.5]:
-    via('GND',x,12)
-for x in [-7, 1, 25]:
-    via('GND',x,11)
-for x in [-10.5]:
-    via('GND',x,6)
-for x in [41]:
-    via('GND',x,3)
-for x in [-10.5]:
-    via('GND',x,0)
-for x in [-7, 33, 41, 49]:
-    via('GND',x,-3)
-for x in [-10.5]:
-    via('GND',x,-6)
-for x in [11, 17, 23, 29, 41, 59, 65]:
-    via('GND',x,-9)
 
 # Add standard socket bodies to the board instances. The project
 # footprints deliberately describe just the lands and mechanical drawings.
@@ -826,7 +898,7 @@ title('DRIVER',59.75,6.60,True)
 frame(3.88,-1.69,50.28,5.33,'MD220A',4.4,True,skip=[(-1.69,3.88,7.52)],radius=.39)
 frame(6.98,-9.68,54.18,-2.80,'POWER',4.0,True,at=27.76,skip=[(-2.80,8.1,15.90)])
 # The board house prints its order number over this string.
-title('JLCJLCJLCJLC',58,55.5,back=True)
+title('JLCJLCJLCJLC',28.65,19.25)
 
 # Save the board only. Saving the fresh BOARD's empty project would reset the rules.
 if not k.SaveBoard(str(FILE), b, True):
