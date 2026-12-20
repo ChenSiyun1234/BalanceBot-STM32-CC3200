@@ -1,7 +1,9 @@
 /* Host check of both packet paths: compiles the firmware's own conversion code on a PC.
    Run from the repo root:
-   cc -I tools/host_stubs -I STM32/Robot -I STM32/Driver -I STM32/Driver/ax_mpu6050 -I STM32/Driver/ax_mpu6050/eMPL \
-      tools/test_dmp_packet.c -lm -o dmp_packet && ./dmp_packet */
+   cc -O1 -I tools/host_stubs -I STM32/Robot -I STM32/Driver -I STM32/Driver/ax_mpu6050 -I STM32/Driver/ax_mpu6050/eMPL \
+      tools/test_dmp_packet.c -lm -o dmp_packet && ./dmp_packet
+   -O1 matters with GCC: without it the unused init code stays in and asks for the whole sensor library.
+   Add -DAX_BOARD=1 for the Rev A mounting. */
 #undef NDEBUG
 #include <assert.h>
 #include <string.h>

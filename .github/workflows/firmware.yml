@@ -34,9 +34,9 @@ jobs:
       - run: python tools/test_timing_tools.py
       - run: python tools/test_la_report.py
       - run: |
-          cc -I tools/host_stubs -I STM32/Robot -I STM32/Driver -I STM32/Driver/ax_mpu6050 -I STM32/Driver/ax_mpu6050/eMPL \
+          cc -O1 -I tools/host_stubs -I STM32/Robot -I STM32/Driver -I STM32/Driver/ax_mpu6050 -I STM32/Driver/ax_mpu6050/eMPL \
             tools/test_dmp_packet.c -lm -o dmp_packet
           ./dmp_packet
-          cc -DAX_BOARD=1 -I tools/host_stubs -I STM32/Robot -I STM32/Driver -I STM32/Driver/ax_mpu6050 -I STM32/Driver/ax_mpu6050/eMPL \
+          cc -O1 -DAX_BOARD=1 -I tools/host_stubs -I STM32/Robot -I STM32/Driver -I STM32/Driver/ax_mpu6050 -I STM32/Driver/ax_mpu6050/eMPL \
             tools/test_dmp_packet.c -lm -o dmp_packet_reva
           ./dmp_packet_reva
