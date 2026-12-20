@@ -67,3 +67,37 @@ def test_saved_units():
         assert module.load_settings(0xB6C9, 4600) == 4600
     finally:
         (_ctypes.FreeLibrary if os.name == "nt" else _ctypes.dlclose)(module._handle)
+
+
+def test_sysid_drive():
+    x = run("sysid_drive")
+    np.testing.assert_array_equal(np.flatnonzero(x["flags"] & 16), np.arange(200, 2600))
+    np.testing.assert_array_equal(x["vx"][200:2600], np.repeat([250, 0, -250, 0], 600))
+    assert not x["vx"][:200].any() and not x["vx"][2600:].any()
+    assert not x["vw"].any() and not (x["flags"] & 4).any()
+    assert x["velocity_out"][200] != 0
+    again = run("sysid_drive", schedule=[(1, "G"), (2, "G"), (13, "G")])
+    np.testing.assert_array_equal(again[:2600], x[:2600])
+    assert again["vx"][2600] == 250
+
+
+@pytest.mark.parametrize("stop", [(2, 0, 0), (2, "S"), (5, "S")])
+def test_drive_cancel(stop):
+    x = run("sysid_drive", schedule=[(1, "G"), stop])
+    i = round(stop[0]/DT)
+    assert x["flags"][i-1] & 16
+    assert not (x["flags"][i:] & (16 | 4)).any()
+    assert not x["vx"][i:].any()
+
+
+def test_drive_interlocks():
+    motor = run("motor", schedule=[(4, "G")])
+    assert not (motor["flags"] & 16).any()
+    prbs = run("prbs", steps=14100, schedule=[(11, "G"), (70.3, "G")])
+    assert np.all(prbs["flags"][2000:14000] & 4)
+    assert not (prbs["flags"][:14060] & 16).any()
+    assert prbs["flags"][14060] & 16
+    fall = run("sysid_drive", polarity=-1, steps=400, schedule=[(1, "G"), (1.3, "G")])
+    i = np.flatnonzero(abs(fall["tilt"]) > 4500)[0]
+    assert fall["flags"][i-1] & 16
+    assert not (fall["flags"][i:] & 16).any() and not fall["vx"][i:].any()

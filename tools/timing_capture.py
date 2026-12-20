@@ -17,7 +17,7 @@ from time import perf_counter
 
 PLOT_COLUMNS = ("t_host", "ch1", "ch2", "ch3", "ch4", "ch5", "ch6")
 TIMING_COLUMNS = ("t_host", "period_cycles", "duration_cycles", "latency_cycles")
-SYSID_COLUMNS = ("t_host", "seq", "tilt", "gyro", "enc_a", "enc_b", "pwm_l", "pwm_r", "flags")
+SYSID_COLUMNS = ("t_host", "seq", "tilt", "gyro", "enc_a", "enc_b", "pwm_l", "pwm_r", "flags", "vx", "vw")
 MAX_LINE_BYTES = 256
 UINT32_MAX = 2**32 - 1
 
@@ -114,7 +114,11 @@ def capture(port, seconds, out):
                         dropped = values[0]
                         continue
                 elif line.startswith(b"SL "):
-                    values = integers(line[3:], 8)
+                    values = integers(line[3:], 10)
+                    if values is None:
+                        legacy = integers(line[3:], 8)
+                        if legacy is not None:
+                            values = (*legacy, 0, 0)
                     if values is not None:
                         if sysid is None:  # only system-identification builds print these
                             sysid_file = sysid_out.open("w", newline="", encoding="utf-8")

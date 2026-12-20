@@ -68,17 +68,19 @@ def run(scenario="rest", params=None, *, steps=None, initial=None, polarity=1, s
         first_fresh=True, schedule=None, command_period=4, gains=None):
     """Run from power-up. A push uses the force schedule in the parameter file.
 
-    Apply (arrival_s, vx, vw) on the first task tick at or after arrival.
+    Apply (arrival_s, vx, vw) or (arrival_s, letter) on the first task tick
+    at or after arrival. sysid_drive sends G unless a schedule is supplied.
     command_period counts interrupts. Use 1 for direct interrupt updates.
     """
-    length = {"rest": 1000, "push": 1200, "motor": 6701, "prbs": 14000, "drive": 2004}[scenario]
+    length = {"rest": 1000, "push": 1200, "motor": 6701, "prbs": 14000, "drive": 2004,
+              "sysid_drive": 4800}[scenario]
     n = length if steps is None else steps
     if schedule is None:
-        schedule = DRIVE if scenario == "drive" else ()
+        schedule = {"drive": DRIVE, "sysid_drive": [(1., "G")]}.get(scenario, ())
     command_period = index(command_period)
     if command_period < 1:
         raise ValueError("command_period must be positive")
-    module = "sysid" if scenario in ("motor", "prbs") else "normal"
+    module = "sysid" if scenario in ("motor", "prbs", "sysid_drive") else "normal"
     p = Params(**(params or {}))
     if scenario != "push":
         p.force = 0
@@ -96,12 +98,14 @@ def run(scenario="rest", params=None, *, steps=None, initial=None, polarity=1, s
         controller.set_gain.argtypes = [C.c_char_p, C.c_int16]
         controller.command.argtypes = [C.c_int16, C.c_int16]
         controller.command.restype = None
+        controller.letter.argtypes = [C.c_char]
+        controller.letter.restype = None
         for name, value in (gains or {}).items():
             if "\0" in name or controller.set_gain(name.encode(), _int16(value)):
                 raise ValueError(f"Unknown gain: {name}")
 
         start = 0
-        for time, vx, vw in sorted(schedule, key=lambda item: item[0]):
+        for time, *command in sorted(schedule, key=lambda item: item[0]):
             if time < 0:
                 raise ValueError("Negative command time")
             # Keep decimal tick boundaries from rounding up a whole task period.
@@ -109,7 +113,11 @@ def run(scenario="rest", params=None, *, steps=None, initial=None, polarity=1, s
             if tick >= n:
                 break
             lib.sim_step(s, tick-start, rows[start:].ctypes.data if trace else None)
-            controller.command(_int16(vx), _int16(vw))
+            if len(command) == 1:
+                controller.letter(command[0].encode("ascii"))
+            else:
+                vx, vw = command
+                controller.command(_int16(vx), _int16(vw))
             start = tick
         lib.sim_step(s, n-start, rows[start:].ctypes.data if trace else None)
     finally:

@@ -180,6 +180,8 @@ void Balance_ControlStep(uint8_t fresh)
     ax_wheel_vel_r = (float)-(enc_b * WHEEL_SCALE);
     wheel_vel = (ax_wheel_vel_l + ax_wheel_vel_r) / 2;
 
+    /* system-identification builds can change the drive target here, for a repeatable drive test */
+    AX_SYSID_DRIVE(fresh)
     /* the three cascaded PID loops */
     ax_balance_out  = Balance_AngleCtl(ax_middle_angle, balance_angle, balance_gyro);
     ax_velocity_out = ax_vel_sign * Balance_VelocityCtl(ax_robot_vx, wheel_vel);  /* 'Y' flips sign live */

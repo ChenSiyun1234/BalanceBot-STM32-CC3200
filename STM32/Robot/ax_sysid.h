@@ -1,12 +1,13 @@
 /* System-identification build.
  *
  * AX_SYSID_LOG=1 records every control step and prints it on USART1 as
- *   SL <seq> <tilt> <gyro> <encA> <encB> <pwmL> <pwmR> <flags>
+ *   SL <seq> <tilt> <gyro> <encA> <encB> <pwmL> <pwmR> <flags> <vx> <vw>
  * seq   step counter (wraps at 65536), so the PC can see gaps
  * tilt  pitch in 0.01 deg, gyro raw pitch rate (0.061 deg/s per count)
- * encA, encB  encoder counts in this 5 ms step as read from TIM2 / TIM3 (B counts the other way)
+ * encA, encB  encoder counts in this 5 ms step as read from TIM2 / TIM3, TIM4 on Rev A (B counts the other way)
  * pwmL, pwmR  what was sent to the motor driver, -3600..3600 (0 while the motors are off)
- * flags 1 new IMU sample, 2 motors on, 4 test signal active, 8 motor test (cart on its side)
+ * flags 1 new IMU sample, 2 motors on, 4 test signal active, 8 motor test, 16 drive test
+ * vx, vw  forward (mm/s) and turn targets used by this step
  * SD <n> counts steps dropped because the buffer was full.
  *
  * AX_SYSID_EXCITE=1 also applies a known test signal, so the response can be fitted to a model:
@@ -14,7 +15,9 @@
  *    (three amplitudes, 20 s each);
  *  - cart lying on its side for 3 s (wheels free): the balance output is replaced by PWM steps
  *    and two slow ramps, to measure the motors on their own.
- * Each test runs once per power-up. Both switches default to 0, and then none of this is built.
+ * The automatic tests are one-shot. While balancing before or after them, send G for
+ * +250, 0, -250, 0 mm/s (3 s each). This skips any pending automatic test. S cancels.
+ * Both switches default to 0, and then none of this is built.
  */
 #ifndef AX_SYSID_H
 #define AX_SYSID_H
@@ -33,6 +36,9 @@
 #if AX_SYSID_LOG
 #include <stdint.h>
 
+#if AX_SYSID_EXCITE
+extern volatile char ax_sysid_request;
+#endif
 void AX_SYSID_PrintSamples(void);
 #define AX_SYSID_Drain() AX_SYSID_PrintSamples();
 
@@ -45,12 +51,14 @@ void AX_SYSID_PrintSamples(void);
 #define AX_SYSID_FLAG_MOTORS    2u
 #define AX_SYSID_FLAG_SIGNAL    4u
 #define AX_SYSID_FLAG_MOTORTEST 8u
+#define AX_SYSID_FLAG_DRIVE    16u
 
 typedef struct
 {
     uint16_t seq;
     int16_t tilt, gyro, enc_a, enc_b, pwm_l, pwm_r;
     uint16_t flags;
+    int16_t vx, vw;
 } AX_SYSID_Sample;
 
 static volatile AX_SYSID_Sample ax_sysid_samples[AX_SYSID_CAPACITY];
@@ -64,6 +72,55 @@ static uint16_t ax_sysid_signal_flags;   /* set by the test signal for the step 
 #define AX_SYSID_LEVEL_STEPS   4000u   /* 20 s at each amplitude */
 #define AX_SYSID_SIDE_ROLL     6000    /* |roll| above 60 deg means the cart lies on its side */
 #define AX_SYSID_SIDE_STEPS     600u   /* ... for 3 s */
+
+#define AX_SYSID_LEG_STEPS      600u
+
+volatile char ax_sysid_request;
+static uint8_t ax_sysid_mode;   /* 0 waiting, 1 motor test, 2 PRBS, 3 automatic tests finished */
+
+/* Apply the target before the velocity loop. Leave any intervening stop alone. */
+static void AX_SYSID_Drive(uint8_t fresh)
+{
+    static const int16_t target[] = { 250, 0, -250, 0 };
+    static uint16_t step;
+    static uint8_t missed = 20;
+    int dev = ax_balance_angle - ax_middle_angle;
+    char request = ax_sysid_request;
+    ax_sysid_request = 0;
+    ax_sysid_signal_flags = 0;
+
+    /* The software bus has no age watchdog. Allow the normal held samples. */
+    if (fresh)
+        missed = 0;
+    else if (missed < 20)
+        ++missed;
+
+    if (step && ax_robot_vx != target[(step - 1u) / AX_SYSID_LEG_STEPS])
+    {
+        step = 0;
+        return;
+    }
+    if (request == 'S' || !ax_robot_move_enable || AX_IMU_STALE || missed >= 20
+        || dev > 4500 || dev < -4500 || abs(ax_angle_data[0]) > AX_SYSID_SIDE_ROLL)
+    {
+        if (step)
+            ax_robot_vx = 0;
+        step = 0;
+        return;
+    }
+    if (!step)
+    {
+        if (request != 'G' || abs(dev) >= 1000 || (ax_sysid_mode != 0 && ax_sysid_mode != 3))
+            return;
+        ax_sysid_mode = 3;
+    }
+    if (step % AX_SYSID_LEG_STEPS == 0u)
+        ax_robot_vx = target[step / AX_SYSID_LEG_STEPS];
+    ax_robot_vw = 0;
+    ax_sysid_signal_flags = AX_SYSID_FLAG_DRIVE;
+    if (++step == 4u * AX_SYSID_LEG_STEPS)
+        step = 0;
+}
 
 /* Motor test: +level 0.6 s, off 0.4 s, -level 0.6 s, off 0.4 s for each level, then a slow ramp
    each way to find where the wheels start to turn. */
@@ -96,31 +153,29 @@ static int16_t AX_SYSID_MotorTestPwm(uint32_t n, uint8_t *done)
    roll and tilt_dev in 0.01 deg; *motors_on is the balance loop's enable and may be forced on. */
 static void AX_SYSID_Signal(int16_t roll, int16_t tilt_dev, int32_t *pwm_l, int32_t *pwm_r, uint8_t *motors_on, uint8_t imu_stale)
 {
-    static uint8_t mode;                 /* 0 waiting, 1 motor test, 2 balance test, 3 finished */
     static uint32_t side_steps, balance_steps, n;
     static uint16_t lfsr = 0xACE1u;
     uint8_t done = 0;
     int16_t pwm;
 
-    ax_sysid_signal_flags = 0;
     if (imu_stale)
     {
-        mode = 3;   /* Never force the motors on after losing the IMU. */
+        ax_sysid_mode = 3;   /* Never force the motors on after losing the IMU. */
         return;
     }
-    switch (mode)
+    switch (ax_sysid_mode)
     {
     case 0:
         side_steps = (roll > AX_SYSID_SIDE_ROLL || roll < -AX_SYSID_SIDE_ROLL) ? side_steps + 1u : 0u;
         balance_steps = (*motors_on && tilt_dev < 1000 && tilt_dev > -1000) ? balance_steps + 1u : 0u;
         if (side_steps >= AX_SYSID_SIDE_STEPS)
         {
-            mode = 1;
+            ax_sysid_mode = 1;
             n = 0;
         }
         else if (balance_steps >= AX_SYSID_SETTLE_STEPS)
         {
-            mode = 2;
+            ax_sysid_mode = 2;
             n = 0;
         }
         break;
@@ -128,7 +183,7 @@ static void AX_SYSID_Signal(int16_t roll, int16_t tilt_dev, int32_t *pwm_l, int3
     case 1:
         if (roll < AX_SYSID_SIDE_ROLL && roll > -AX_SYSID_SIDE_ROLL)
         {
-            mode = 3;                    /* picked up: stop for good, the balance loop takes over */
+            ax_sysid_mode = 3;           /* picked up: stop for good, the balance loop takes over */
             break;
         }
         pwm = AX_SYSID_MotorTestPwm(n++, &done);
@@ -137,13 +192,13 @@ static void AX_SYSID_Signal(int16_t roll, int16_t tilt_dev, int32_t *pwm_l, int3
         *motors_on = 1;
         ax_sysid_signal_flags = AX_SYSID_FLAG_SIGNAL | AX_SYSID_FLAG_MOTORTEST;
         if (done)
-            mode = 3;
+            ax_sysid_mode = 3;
         break;
 
     case 2:
         if (!*motors_on)
         {
-            mode = 3;                    /* fell or was picked up */
+            ax_sysid_mode = 3;           /* fell or was picked up */
             break;
         }
         if (n % AX_SYSID_CHIP_STEPS == 0u)
@@ -158,7 +213,7 @@ static void AX_SYSID_Signal(int16_t roll, int16_t tilt_dev, int32_t *pwm_l, int3
         *pwm_r += pwm;
         ax_sysid_signal_flags = AX_SYSID_FLAG_SIGNAL;
         if (++n >= 3u * AX_SYSID_LEVEL_STEPS)
-            mode = 3;
+            ax_sysid_mode = 3;
         break;
 
     default:
@@ -167,8 +222,10 @@ static void AX_SYSID_Signal(int16_t roll, int16_t tilt_dev, int32_t *pwm_l, int3
 }
 #define AX_SYSID_SIGNAL(roll, tilt_dev, pwm_l, pwm_r, motors_on) \
     AX_SYSID_Signal((roll), (tilt_dev), &(pwm_l), &(pwm_r), &(motors_on), AX_IMU_STALE);
+#define AX_SYSID_DRIVE(fresh) AX_SYSID_Drive(fresh);
 #else
 #define AX_SYSID_SIGNAL(roll, tilt_dev, pwm_l, pwm_r, motors_on)
+#define AX_SYSID_DRIVE(fresh)
 #endif
 
 static void AX_SYSID_Record(uint8_t fresh, int16_t tilt, int16_t gyro, int16_t enc_a, int16_t enc_b,
@@ -193,6 +250,8 @@ static void AX_SYSID_Record(uint8_t fresh, int16_t tilt, int16_t gyro, int16_t e
     ax_sysid_samples[slot].flags = (uint16_t)((fresh ? AX_SYSID_FLAG_FRESH : 0u)
                                              | (motors_on ? AX_SYSID_FLAG_MOTORS : 0u)
                                              | ax_sysid_signal_flags);
+    ax_sysid_samples[slot].vx = ax_robot_vx;
+    ax_sysid_samples[slot].vw = ax_robot_vw;
     ax_sysid_head = head + 1u;           /* publish after the slot is complete */
 }
 #define AX_SYSID_RECORD(fresh, tilt, gyro, enc_a, enc_b, pwm_l, pwm_r, motors_on) \
@@ -206,12 +265,13 @@ void AX_SYSID_PrintSamples(void)
     while ((tail = ax_sysid_tail) != ax_sysid_head)
     {
         slot = tail & (AX_SYSID_CAPACITY - 1u);
-        printf("SL %u %d %d %d %d %d %d %u\r\n",
+        printf("SL %u %d %d %d %d %d %d %u %d %d\r\n",
                (unsigned)ax_sysid_samples[slot].seq,
                (int)ax_sysid_samples[slot].tilt, (int)ax_sysid_samples[slot].gyro,
                (int)ax_sysid_samples[slot].enc_a, (int)ax_sysid_samples[slot].enc_b,
                (int)ax_sysid_samples[slot].pwm_l, (int)ax_sysid_samples[slot].pwm_r,
-               (unsigned)ax_sysid_samples[slot].flags);
+               (unsigned)ax_sysid_samples[slot].flags,
+               (int)ax_sysid_samples[slot].vx, (int)ax_sysid_samples[slot].vw);
         ax_sysid_tail = tail + 1u;
     }
     dropped = ax_sysid_dropped;
@@ -226,6 +286,7 @@ void AX_SYSID_PrintSamples(void)
 #else
 #define AX_SYSID_Drain()
 #define AX_SYSID_SIGNAL(roll, tilt_dev, pwm_l, pwm_r, motors_on)
+#define AX_SYSID_DRIVE(fresh)
 #define AX_SYSID_RECORD(fresh, tilt, gyro, enc_a, enc_b, pwm_l, pwm_r, motors_on)
 #endif
 

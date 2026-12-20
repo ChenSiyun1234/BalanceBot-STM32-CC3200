@@ -1,7 +1,8 @@
 import numpy as np
 import pytest
 
-from balancesim.response import metrics, speeds
+from balancesim.logs import read, write
+from balancesim.response import capture, metrics, replay, responses, speeds
 from balancesim.sim import DEFAULT, DRIVE, DT, TRACE, run
 
 
@@ -87,3 +88,49 @@ def test_gains():
     assert run("drive")["pwm_l"].any()
     with pytest.raises(ValueError, match="Unknown gain"):
         run("drive", gains={"ax_velocity": 42})
+
+
+def test_capture_round_trip(tmp_path):
+    path = tmp_path / "drive_sysid.csv"
+    plant = run("drive")
+    write(path, plant)
+    rows = capture(path)
+    radius_mm = DEFAULT["radius"]*1000
+    np.testing.assert_allclose(rows["phi"]*radius_mm, plant["phi"]*radius_mm, atol=0.2)
+    assert np.sqrt(np.mean(((rows["omega"]-plant["omega"])*radius_mm)**2)) < 5
+    # Use when the command took effect, not when it arrived at the task.
+    expected = metrics(plant, start=204*DT, stop=1204*DT)
+    [(i, actual)] = responses(rows)
+    assert i == 204
+    for name, value in expected.items():
+        if value is None or isinstance(value, bool):
+            assert actual[name] is value
+        else:
+            tolerance = 3*DT if name in ("t10_s", "t63_s", "t90_s", "back_s", "hold_s", "stop_s") else 1.
+            assert actual[name] == pytest.approx(value, abs=tolerance)
+
+
+def test_capture_schedule(tmp_path):
+    path = tmp_path / "run_sysid.csv"
+    rows = run("sysid_drive")
+    write(path, rows)
+    assert list(dict(responses(capture(path)))) == [200, 1400]
+    phone = run("drive", schedule=[(1.005, -250, 60), (2.015, 250, 0), (3, 0, 0)], command_period=1)
+    phone["seq"] += 65000
+    write(path, phone)
+    data = capture(path)
+    steps = dict(responses(data))
+    assert list(steps) == [201, 403] and steps[201]["stop_s"] is None
+    sim = replay(data, {})
+    for key in ("vx", "vw", "pwm_l", "pwm_r"):
+        np.testing.assert_array_equal(sim[key], phone[key])
+    write(path, phone[[0, 2]])
+    with pytest.raises(ValueError, match="contiguous"):
+        capture(path)
+
+
+def test_legacy_capture(tmp_path):
+    path = tmp_path / "old.csv"
+    path.write_text("t_host,seq,tilt,gyro,enc_a,enc_b,pwm_l,pwm_r,flags\n0,7,0,0,0,0,0,0,3\n")
+    rows = read(path)
+    assert rows["vx"][0] == rows["vw"][0] == 0

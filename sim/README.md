@@ -41,8 +41,25 @@ and recording a repeatable disturbance.
 
 ## Cart captures
 
-I keep the pre-trigger data and record one complete test per boot. During the
-three-second side wait the controller can already spin the wheels. I check
+For a drive run I flash the board's sysid build and clear several metres of
+level floor in both directions. I start recording USART1 at 230400 baud
+before power-up. Once the cart is balancing with the velocity loop on, I
+send G over Bluetooth before the ten-second PRBS wait expires. It drives
+forward, stops, reverses and stops for three seconds each. I keep recording
+until it settles. S cancels the run, and I can send G again once it ends.
+
+From here I use the following commands, replacing COM5 with my port.
+I add `--params out/fit.json` to the second command to overlay a replay in
+`out/response.png`. I use `run("sysid_drive")` for the same G request in simulation.
+
+```sh
+python ../tools/timing_capture.py COM5 --baud 230400 --seconds 30 --out run.csv
+python -m balancesim.response --capture run_sysid.csv
+```
+
+For the motor and PRBS runs I keep the pre-trigger data and record one
+complete test per boot. During the three-second side wait the controller
+can already spin the wheels. I check
 the gains, midpoint, voltage and raw signs for each run. With both captures
 I run
 

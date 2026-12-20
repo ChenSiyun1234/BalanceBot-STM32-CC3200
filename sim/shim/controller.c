@@ -31,6 +31,24 @@ API void command(int16_t vx, int16_t vw)
     ax_robot_vw = vw;
 }
 
+static uint8_t pending;
+
+uint8_t AX_UART2_GetCmd(void)
+{
+    uint8_t c = pending;
+    pending = 0;
+    return c;
+}
+uint8_t AX_AVOID_IsActive(void) { return 0; }
+void AX_AVOID_Toggle(void) {}
+#include "ax_control.c"
+
+API void letter(uint8_t c)
+{
+    pending = c;
+    AX_CTL_Cmd();
+}
+
 API int set_gain(const char *name, int16_t value)
 {
     if (!strcmp(name, "ax_balance_kp")) ax_balance_kp = value;
@@ -67,6 +85,8 @@ API void control(trace_t *row, int side)
     row->gyro = ax_balance_gyro;
 #if AX_SYSID_LOG
     AX_SYSID_Sample record = ax_sysid_samples[ax_sysid_tail++ % AX_SYSID_CAPACITY];
+    row->vx = record.vx;
+    row->vw = record.vw;
     row->seq = record.seq;
     row->flags = record.flags;
     row->tilt = record.tilt;

@@ -5,8 +5,13 @@ import numpy as np
 
 from .sim import DT, ROOT, OUT, TRACE, run
 
-FIELDS = TRACE.names[:8]
+FIELDS = TRACE.names[:8] + ("vx", "vw")
 HEADER = "t_host," + ",".join(FIELDS)
+
+
+def write(path, rows):
+    data = np.column_stack([np.arange(len(rows))*DT] + [rows[f] for f in FIELDS])
+    np.savetxt(path, data, delimiter=",", header=HEADER, comments="", fmt=["%.6f"] + ["%d"]*len(FIELDS))
 
 
 def synthetic():
@@ -14,16 +19,20 @@ def synthetic():
     files = []
     for name in ("motor", "prbs"):
         rows = run(name, truth, seed=42)
-        data = np.column_stack([np.arange(len(rows))*DT] + [rows[f] for f in FIELDS])
         path = OUT / f"synthetic_{name}_sysid.csv"
-        np.savetxt(path, data, delimiter=",", header=HEADER, comments="", fmt=["%.6f"] + ["%d"]*8)
+        write(path, rows)
         files.append(path)
     return files, truth
 
 
 def read(path):
     rows = np.atleast_1d(np.genfromtxt(path, delimiter=",", names=True))
-    if rows.dtype.names != tuple(HEADER.split(",")) or not len(rows):
+    if rows.dtype.names == ("t_host", *FIELDS[:-2]):
+        legacy = rows
+        rows = np.zeros(len(legacy), dtype=legacy.dtype.descr + [("vx", "f8"), ("vw", "f8")])
+        for key in legacy.dtype.names:
+            rows[key] = legacy[key]
+    if rows.dtype.names != ("t_host", *FIELDS) or not len(rows):
         raise ValueError(f"{path}: expected {HEADER}")
     for key in FIELDS:
         lo, hi = (-3600, 3600) if key.startswith("pwm") else (

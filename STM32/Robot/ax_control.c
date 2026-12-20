@@ -21,6 +21,7 @@
 #include "ax_robot.h"
 #include "ax_avoid.h"
 #include "ax_cfg.h"
+#include "ax_sysid.h"
 
 #define DRIVE_SPEED   250   /* forward/back target, mm/s (velocity loop clamps to +/-700) */
 #define TURN_SPEED     60   /* left/right turn target (~deg/s) */
@@ -46,7 +47,15 @@ void AX_CTL_Cmd(void)
 			case 'B': if (!AX_AVOID_IsActive()) ax_robot_vx = -DRIVE_SPEED; break;
 			case 'L': if (!AX_AVOID_IsActive()) ax_robot_vw =  TURN_SPEED;  break;
 			case 'R': if (!AX_AVOID_IsActive()) ax_robot_vw = -TURN_SPEED;  break;
-			case 'S': ax_robot_vx = 0; ax_robot_vw = 0;                     break;
+#if AX_SYSID_EXCITE
+			case 'G': if (!AX_AVOID_IsActive()) ax_sysid_request = 'G'; break;
+#endif
+			case 'S':
+#if AX_SYSID_EXCITE
+				ax_sysid_request = 'S';   /* also cancel during a zero-speed leg */
+#endif
+				ax_robot_vx = 0; ax_robot_vw = 0;
+				break;
 			case 'O': AX_AVOID_Toggle();                                    break;
 
 			/* --- live PID tuning --- */
