@@ -36,6 +36,8 @@ void sim_destroy(sim_t *s)
     free(s);
 }
 
+void *sim_module(sim_t *s) { return s->module; }
+
 int sim_reset(sim_t *s, const char *module, state_t initial, int side, int polarity, int first_fresh, uint32_t seed)
 {
     /* Power cycle even the function-local integrators and one-shot signal generator. */

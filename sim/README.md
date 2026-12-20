@@ -25,6 +25,10 @@ be active in a process. Reset unloads the controller so its static state
 starts clean. I keep AX_IMU_BUS at zero. New driver stubs go next to
 AX_MPU6050_DMP_GetData in shim/controller.c.
 
+I use `run("drive")` to balance at rest, drive and stop, or pass my own
+`schedule` of arrival times and velocity targets. I run `python -m balancesim.response`
+to print the response and plot speed, tilt and PWM in `out/response.png`.
+
 I guessed the loaded mass, wheel mass, mass distribution, inertias (the rotors'
 reflected inertia is still zero), rolling
 radius, charged battery voltage, drive losses, motor constants, IMU latency,

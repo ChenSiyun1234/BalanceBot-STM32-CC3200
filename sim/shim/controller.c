@@ -1,4 +1,5 @@
 #include "sil.h"
+#include <string.h>
 #include "ax_cfg.h"
 /* Share the logging translation unit so we can drain SL records before formatting. */
 #include "ax_balance.c"
@@ -24,6 +25,23 @@ API int load_settings(uint16_t magic, uint16_t vkp)
     return ax_velocity_kp;
 }
 
+API void command(int16_t vx, int16_t vw)
+{
+    ax_robot_vx = vx;
+    ax_robot_vw = vw;
+}
+
+API int set_gain(const char *name, int16_t value)
+{
+    if (!strcmp(name, "ax_balance_kp")) ax_balance_kp = value;
+    else if (!strcmp(name, "ax_balance_kd")) ax_balance_kd = value;
+    else if (!strcmp(name, "ax_velocity_kp")) ax_velocity_kp = value;
+    else if (!strcmp(name, "ax_velocity_ki")) ax_velocity_ki = value;
+    else if (!strcmp(name, "ax_deadzone")) ax_deadzone = value;
+    else return -1;
+    return 0;
+}
+
 API void control(trace_t *row, int side)
 {
     int fresh = row->flags & 1;
@@ -36,7 +54,11 @@ API void control(trace_t *row, int side)
     a = row->enc_a;
     b = row->enc_b;
     row->flags |= ax_robot_move_enable << 1;
+    row->vx = ax_robot_vx;
+    row->vw = ax_robot_vw;
     Balance_ControlStep(fresh);
+    row->balance_out = ax_balance_out;
+    row->velocity_out = ax_velocity_out;
     row->left = ax_wheel_vel_l;
     row->right = ax_wheel_vel_r;
     row->pwm_l = left;

@@ -1,6 +1,8 @@
 """Thin binding. One active controller per process, independent plain plants."""
 import ctypes as C
 import json
+from math import ceil
+from operator import index
 from time import perf_counter
 
 import numpy as np
@@ -10,9 +12,12 @@ from .build import ROOT, OUT, EXT
 SPEC = json.loads((ROOT / "params/initial.json").read_text(encoding="utf-8"))
 DEFAULT = {k: v["value"] for k, v in SPEC.items()}
 DT = 1 / 200
+# Arrive one interrupt past a task tick so the wait shows up in the response.
+DRIVE = ((1.005, 250, 0), (6.005, 0, 0))
 BUILD = OUT / "build"
 TRACE = np.dtype([("seq", "u2"), *[(f, "i2") for f in "tilt gyro enc_a enc_b pwm_l pwm_r".split()],
-                  ("flags", "u2"), *[(f, "f8") for f in "left right phi omega theta rate".split()]])
+                  ("flags", "u2"), *[(f, "f8") for f in "left right phi omega theta rate".split()],
+                  *[(f, "i2") for f in "vx vw balance_out velocity_out".split()]])
 
 
 class Params(C.Structure):
@@ -36,6 +41,7 @@ class State(C.Structure):
 lib = C.CDLL(str(BUILD / ("plant" + EXT)))
 ptr, num, integer = C.c_void_p, C.c_double, C.c_int
 lib.sim_create.restype = ptr
+lib.sim_module.argtypes, lib.sim_module.restype = [ptr], ptr
 lib.sim_reset.argtypes = [ptr, C.c_char_p, State, integer, integer, integer, C.c_uint32]
 for fn, types in [(lib.sim_set, [ptr, C.POINTER(Params)]), (lib.sim_destroy, [ptr]),
                   (lib.sim_motor, [C.POINTER(Params), integer, ptr, ptr, ptr]),
@@ -51,10 +57,27 @@ class Plant(C.Structure):
         return self.x
 
 
-def run(scenario="rest", params=None, *, steps=None, initial=None, polarity=1, seed=1, trace=True, first_fresh=True):
-    """Run from power-up. A push uses the force schedule in the parameter file."""
-    length = {"rest": 1000, "push": 1200, "motor": 6701, "prbs": 14000}[scenario]
+def _int16(value):
+    value = index(value)
+    if not -32768 <= value <= 32767:
+        raise ValueError(f"{value} outside int16 range")
+    return value
+
+
+def run(scenario="rest", params=None, *, steps=None, initial=None, polarity=1, seed=1, trace=True,
+        first_fresh=True, schedule=None, command_period=4, gains=None):
+    """Run from power-up. A push uses the force schedule in the parameter file.
+
+    Apply (arrival_s, vx, vw) on the first task tick at or after arrival.
+    command_period counts interrupts. Use 1 for direct interrupt updates.
+    """
+    length = {"rest": 1000, "push": 1200, "motor": 6701, "prbs": 14000, "drive": 2004}[scenario]
     n = length if steps is None else steps
+    if schedule is None:
+        schedule = DRIVE if scenario == "drive" else ()
+    command_period = index(command_period)
+    if command_period < 1:
+        raise ValueError("command_period must be positive")
     module = "sysid" if scenario in ("motor", "prbs") else "normal"
     p = Params(**(params or {}))
     if scenario != "push":
@@ -68,7 +91,27 @@ def run(scenario="rest", params=None, *, steps=None, initial=None, polarity=1, s
         path = str(BUILD / (module + EXT)).encode()
         if lib.sim_reset(s, path, initial or State(), scenario == "motor", polarity, first_fresh, seed):
             raise OSError(f"Cannot load controller {path!r}")
-        lib.sim_step(s, n, rows.ctypes.data if trace else None)
+        # Borrow the loaded module so sim_destroy still resets all static state.
+        controller = C.CDLL(module, handle=lib.sim_module(s))
+        controller.set_gain.argtypes = [C.c_char_p, C.c_int16]
+        controller.command.argtypes = [C.c_int16, C.c_int16]
+        controller.command.restype = None
+        for name, value in (gains or {}).items():
+            if "\0" in name or controller.set_gain(name.encode(), _int16(value)):
+                raise ValueError(f"Unknown gain: {name}")
+
+        start = 0
+        for time, vx, vw in sorted(schedule, key=lambda item: item[0]):
+            if time < 0:
+                raise ValueError("Negative command time")
+            # Keep decimal tick boundaries from rounding up a whole task period.
+            tick = ceil(round(time / (DT * command_period), 12)) * command_period
+            if tick >= n:
+                break
+            lib.sim_step(s, tick-start, rows[start:].ctypes.data if trace else None)
+            controller.command(_int16(vx), _int16(vw))
+            start = tick
+        lib.sim_step(s, n-start, rows[start:].ctypes.data if trace else None)
     finally:
         lib.sim_destroy(s)
     return rows
