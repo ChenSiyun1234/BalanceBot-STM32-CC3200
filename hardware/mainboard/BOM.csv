@@ -1,0 +1,35 @@
+Refs,Value,Package,Order number,Bought as,Qty,Buy,First run,Step,Source,Note
+C1,100uF 16V,CP_Elec_6.3x5.4,C970684,C47023100,1,1,1,1,szlcsc.com,
+C2 C3 C6,10uF,C_0805_2012Metric,C5448891,,3,3,3,1,szlcsc.com,
+C4 C5 C8 C9 C11,100nF,C_0805_2012Metric,C49678,C282732,5,5,1,1 2 4 5,szlcsc.com,
+C10 C12,10nF,C_0805_2012Metric,C83170,C128911,2,2,0,5,szlcsc.com,
+D1,SS14,D_SMA,C83852,C7420316,1,1,1,1,szlcsc.com,
+D2 D3,5V / 3V3,LED_0805_2012Metric,C2297,"C2985999, both red",2,2,2,1,szlcsc.com,
+D4,NUP2105LT1G,SOT-23,C14486,C5180299,1,1,0,4,szlcsc.com,
+J1 J5,GY-521 / ICM42688,PinSocket_1x08_P2.54mm_Vertical,C54876730,"C343636, cut from 1x40",2,2,1,1 6,szlcsc.com,
+J2 J16,HC-05 / W25Q64,PinSocket_1x06_P2.54mm_Vertical,C40877,"C343636, cut from 1x40",2,2,1,1 3,szlcsc.com,
+J3,HC-SR04,PinSocket_1x04_P2.54mm_Vertical,C54876726,"C343636, cut from 1x40",1,1,1,1,szlcsc.com,
+J4,OLED,OLED_Socket_2x04_RightAngle,C42163146,,1,1,1,1,szlcsc.com,
+J8 J9,CAN,JST_XH_B4B-XH-A_1x04_P2.50mm_Vertical,C144395,,2,2,0,4,szlcsc.com,
+J10 J11 J12 J13,DRV A / MOT A / DRV B / MOT B,JST_XH_B6B-XH-A_1x06_P2.50mm_Vertical,C144397,,4,4,0,5,szlcsc.com,
+J14,TEST,PinHeader_2x06_P2.54mm_Vertical,C492423,"C2337, cut from 1x40, two rows of 6",1,1,1,1,szlcsc.com,
+J15,UART,PinHeader_1x03_P2.54mm_Vertical,C49257,"C2337, cut from 1x40",1,1,1,1,szlcsc.com,
+J17,AUX,PinHeader_1x10_P2.54mm_Vertical,C492409,"C2337, cut from 1x40",1,1,1,1,szlcsc.com,
+JP2,TERM,PinHeader_1x02_P2.54mm_Vertical,C492401,"C2337, cut from 1x40",1,1,0,4,szlcsc.com,
+R1 R6 R7 R16 R18,1k,R_0805_2012Metric,C17513,C2907232,5,5,3,1 5,szlcsc.com,
+R2 R3 R13,10k,R_0805_2012Metric,C17414,C2907219,3,3,0,2 4 6,szlcsc.com,
+R8,100k,R_0805_2012Metric,C149504,C2907217,1,1,0,3,szlcsc.com,
+R11 R12,33R,R_0805_2012Metric,C17634,C2759666,2,2,0,3,szlcsc.com,
+R14,120R,R_1206_3216Metric,C17909,C2933584,1,1,0,4,szlcsc.com,
+R15 R17,25mR 2W,R_2512_6332Metric,C2904229,"C5158267, 1 W",2,2,0,5,szlcsc.com,
+U1,BluePill,BluePill_Socket,C2905423,"C343636, cut from 1x40",2,2,2,1,szlcsc.com,
+U3,SN65HVD230DR,SOIC-8_3.9x4.9mm_P1.27mm,C12084,,1,1,0,4,szlcsc.com,
+U4 U5,INA240A1DR,SOIC-8_3.9x4.9mm_P1.27mm,C2060769,,2,2,0,5,szlcsc.com,8800 in stock; none at DigiKey or Mouser
+J7,"1x8 stacking socket, 8.5 mm body, 11 mm tails",,,,2,2,2,1,Taobao,"leave the tails on, they are the probe pins"
+J18,"1x5 stacking socket, 8.5 mm body, 11 mm tails",,,,2,2,2,1,Taobao,bought as 1x8 and cut down; cut the tails to 2 mm after soldering
+,M3x15 female-female standoff,,C551335,,4,4,4,1,szlcsc.com,driver to main board
+,M3x16 screw with spring washer,,,,4,4,4,1,Taobao,"from below: lower deck, driver, standoff"
+,M3x6 screw,,C357543,,4,4,4,1,szlcsc.com,from above
+JP2,2.54 mm jumper cap,,C100114,,1,1,0,4,szlcsc.com,
+J10 J12,"XH 6-pin cable, 200 mm, 26 AWG, opposite-side plugs",,C5151672,,2,2,0,5,szlcsc.com,must join pin 1 to pin 1; check with a meter
+J8 J9,"XH 4-pin cable, both ends, about 200 mm",,,,1,1,0,4,Taobao,only for a second CAN node
