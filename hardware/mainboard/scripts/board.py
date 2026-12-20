@@ -341,14 +341,6 @@ trace('D2.1', via('GND', 51.8, -7.5), w=0.5)
 feed('J18.5', 'J18.7', 'J18.9')
 feed('J18.9', (58.24, 10), pair('+5V', 63, 10, 1, 0))
 
-# Stitch the perimeter and the copper on either side of the test header.
-for x in (-10.6, 68.6):
-    for y in (11, 23, 35, 47):
-        via('GND', x, y)
-for x in (5, 41, 53):
-    via('GND', x, 52)
-via('GND', 60, -8)
-
 # Below the motor contacts, the analogue supply and the two current signals
 # run on the back. Keep the inner planes free of tracks.
 trace('U1.20', (4.52, 33.1), w=0.5)
@@ -560,21 +552,13 @@ def rectangle(left, front, right, rear):
     return [(left, front), (right, front), (right, rear), (left, rear)]
 
 
-def window(name, box, side=None):
-    layers = k.LSET.ExternalCuMask()
-    if side is not None:
-        layers = k.LSET()
-        layers.AddLayer(side)
-    clearance(name, layers, rectangle(*box))
-
-
 def pour(layer, name, vertices, priority=0):
     z = k.ZONE(b)
     z.SetLayer(layer)
     z.SetNet(nets[name])
     z.SetAssignedPriority(priority)
     z.SetLocalClearance(nm(0.25))
-    z.SetMinThickness(nm(0.6 if layer in (F, B) else 0.25))
+    z.SetMinThickness(nm(0.25))
     z.SetThermalReliefGap(nm(0.25))
     z.SetThermalReliefSpokeWidth(nm(0.30))
     z.SetPadConnection(k.ZONE_CONNECTION_THT_THERMAL)
@@ -591,27 +575,9 @@ for ref, (x, y) in g.HOLES.items():
         hardware=True,
     )
 
-# Copper stays out of the pin rows and the routed middle. Both faces use the same
-# frames for the sockets; the front edge is filled on the component side.
-window('Motor B', (-8.6, 29.4, 7.6, 45.5))
-window('Motor A', (50, 30.2, 66.6, 45.5))
-window('Sensors', (7.6, 30.2, 50, 52))
-window('Logic test', (7.6, 52, 39.5, 57.7))
-window('Controller', (3.4, 6.5, 60.5, 30.2))
-window('Sense A', (60.5, 23.3, 63.6, 30.2))
-window('UART', (63.6, 23.3, 68.8, 26.9))
-window('Driver row', (7.6, -4, 66, 6.5))
-window('Radio', (63, -9, 66, -4))
-window('CAN sockets', (-9.6, -7.4, 7.6, 8.6), F)
-window('Sonar', (22, -9, 34, -4), F)
-window('Power lights', (47.6, -9, 56.2, -4), F)
-window('CAN', (-10.7, 8.6, 3.4, 24.4), B)
-window('CAN sockets', (-10.7, -7.4, 7.6, 8.6), B)
-window('CAN terminator', (-6.2, -9, 7.6, -7.4), B)
-window('Auxiliary feed', (60.5, 6.5, 66, 12), B)
-window('Power input', (7.6, -9, 56.2, -4), B)
-
-for layer in (F, G, P, B):
+# In1 is the ground plane and In2 carries ground around the supplies. The outer faces hold
+# tracks and pads only: between the sockets there is no room for an even frame of copper.
+for layer in (G, P):
     pour(layer, 'GND', rectangle(xmin, ymin, xmax, ymax))
 
 # Both supplies are rectangles joined edge to edge. Their borders run midway
