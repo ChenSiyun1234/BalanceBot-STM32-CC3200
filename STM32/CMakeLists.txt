@@ -14,6 +14,11 @@ set(MPU_SOURCES
     Driver/ax_mpu6050/eMPL/inv_mpu_dmp_motion_driver.c
 )
 
+set(AX_BOARD 0 CACHE STRING "Board: 0 breadboard, 1 Rev A")
+if(NOT AX_BOARD MATCHES "^[01]$")
+    message(FATAL_ERROR "AX_BOARD must be 0 or 1")
+endif()
+
 # How the MPU-6050 is read: 0 bit-banged I2C, 1 I2C2 blocking, 2 I2C2 with DMA (see ax_imu_bus.h)
 set(AX_IMU_BUS 0 CACHE STRING "IMU bus mode: 0, 1 or 2")
 
@@ -73,6 +78,10 @@ set(SOURCES
     cmake/gcc_syscalls.c
 )
 
+if(AX_BOARD STREQUAL "1")
+    list(APPEND SOURCES Driver/ax_vin.c)
+endif()
+
 set(LINKER_SCRIPT "${CMAKE_CURRENT_SOURCE_DIR}/cmake/stm32f103c8.ld")
 foreach(target IN ITEMS balancebot balancebot_timing balancebot_sysid)
     add_executable(${target} ${SOURCES})
@@ -89,7 +98,7 @@ foreach(target IN ITEMS balancebot balancebot_timing balancebot_sysid)
         Driver/ax_mpu6050
         Driver/ax_mpu6050/eMPL
     )
-    target_compile_definitions(${target} PRIVATE USE_STDPERIPH_DRIVER STM32F10X_MD AX_IMU_BUS=${AX_IMU_BUS})
+    target_compile_definitions(${target} PRIVATE USE_STDPERIPH_DRIVER STM32F10X_MD AX_IMU_BUS=${AX_IMU_BUS} AX_BOARD=${AX_BOARD})
     target_compile_options(${target} PRIVATE
         -mcpu=cortex-m3 -mthumb
         $<$<COMPILE_LANGUAGE:C>:-Os;-ffunction-sections;-fdata-sections;-Wall;-Wextra;--specs=nano.specs>

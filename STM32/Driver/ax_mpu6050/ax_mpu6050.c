@@ -3,6 +3,7 @@
 
 #include "ax_mpu6050.h" 
 #include "ax_sys.h"
+#include "ax_board.h"
 #include "ax_delay.h"
 #include "ax_imu_bus.h"
 
@@ -56,14 +57,14 @@ void AX_MPU6050_Init(void)
 	AX_Delayms(50);
 	
 	
-	RCC_APB2PeriphClockCmd(RCC_APB2Periph_GPIOA | RCC_APB2Periph_AFIO, ENABLE);
+	RCC_APB2PeriphClockCmd(AX_IMU_INT_CLOCK | RCC_APB2Periph_AFIO, ENABLE);
 
 	GPIO_InitStructure.GPIO_Pin = GPIO_Pin_5;
 	GPIO_InitStructure.GPIO_Mode = GPIO_Mode_IPU;
 	GPIO_InitStructure.GPIO_Speed = GPIO_Speed_50MHz;
-	GPIO_Init(GPIOA, &GPIO_InitStructure);
+	GPIO_Init(AX_IMU_INT_PORT, &GPIO_InitStructure);
 
-	GPIO_EXTILineConfig(GPIO_PortSourceGPIOA,GPIO_PinSource5);
+	GPIO_EXTILineConfig(AX_IMU_INT_SOURCE,GPIO_PinSource5);
 
 	EXTI_InitStructure.EXTI_Line = EXTI_Line5;//LINE
 	EXTI_InitStructure.EXTI_Mode = EXTI_Mode_Interrupt;

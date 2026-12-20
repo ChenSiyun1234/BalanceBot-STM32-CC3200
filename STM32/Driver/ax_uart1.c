@@ -5,10 +5,13 @@
 #include <stdio.h>
 
 #include "ax_robot.h"
+#include "ax_board.h"
 
+#ifdef AX_UART1_RX_PIN
 static uint8_t uart1_rx_con=0;
 static uint8_t uart1_rx_checksum;
 static uint8_t uart1_rx_buf[40];
+#endif
 static uint8_t uart1_tx_buf[40];
 
 
@@ -16,7 +19,9 @@ void AX_UART1_Init(uint32_t baud)
 {
 	GPIO_InitTypeDef GPIO_InitStructure;
     USART_InitTypeDef USART_InitStructure;
+#ifdef AX_UART1_RX_PIN
 	NVIC_InitTypeDef NVIC_InitStructure;
+#endif
 	
 	RCC_APB2PeriphClockCmd(RCC_APB2Periph_GPIOA, ENABLE);
 	RCC_APB2PeriphClockCmd(RCC_APB2Periph_USART1, ENABLE);
@@ -26,18 +31,25 @@ void AX_UART1_Init(uint32_t baud)
 	GPIO_InitStructure.GPIO_Speed = GPIO_Speed_50MHz;
 	GPIO_Init(GPIOA, &GPIO_InitStructure);
 
-	GPIO_InitStructure.GPIO_Pin = GPIO_Pin_10;
+#ifdef AX_UART1_RX_PIN
+	GPIO_InitStructure.GPIO_Pin = AX_UART1_RX_PIN;
 	GPIO_InitStructure.GPIO_Mode = GPIO_Mode_IN_FLOATING;
 	GPIO_Init(GPIOA, &GPIO_InitStructure);
+#endif
 
 	USART_InitStructure.USART_BaudRate = baud;
 	USART_InitStructure.USART_WordLength = USART_WordLength_8b;
 	USART_InitStructure.USART_StopBits = USART_StopBits_1;
 	USART_InitStructure.USART_Parity = USART_Parity_No;
 	USART_InitStructure.USART_HardwareFlowControl = USART_HardwareFlowControl_None;
+#ifdef AX_UART1_RX_PIN
 	USART_InitStructure.USART_Mode = USART_Mode_Rx | USART_Mode_Tx;
+#else
+	USART_InitStructure.USART_Mode = USART_Mode_Tx;
+#endif
 	USART_Init(USART1, &USART_InitStructure);
 	
+#ifdef AX_UART1_RX_PIN
 	NVIC_InitStructure.NVIC_IRQChannel = USART1_IRQn;
 	NVIC_InitStructure.NVIC_IRQChannelPreemptionPriority = 2;
 	NVIC_InitStructure.NVIC_IRQChannelSubPriority = 1;
@@ -45,11 +57,13 @@ void AX_UART1_Init(uint32_t baud)
 	NVIC_Init(&NVIC_InitStructure);
 	
 	USART_ITConfig(USART1, USART_IT_RXNE, ENABLE);
+#endif
 	
 	USART_Cmd(USART1, ENABLE);
 }
 
 
+#ifdef AX_UART1_RX_PIN
 void USART1_IRQHandler(void)
 {
 	uint8_t Res;
@@ -141,6 +155,7 @@ void USART1_IRQHandler(void)
 		}
 	} 
 }
+#endif
 
 
 
@@ -198,6 +213,7 @@ int fputc(int ch, FILE *f)
 }
 
 
+#ifdef AX_UART1_RX_PIN
 int fgetc(FILE *f)
 {
 
@@ -206,5 +222,4 @@ int fgetc(FILE *f)
 
 	return (int)USART_ReceiveData(USART1);
 }
-
-
+#endif

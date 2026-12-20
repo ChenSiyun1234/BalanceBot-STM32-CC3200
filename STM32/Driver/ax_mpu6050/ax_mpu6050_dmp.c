@@ -7,6 +7,7 @@
 #include <math.h>
 
 #include "ax_delay.h"
+#include "ax_board.h"
 #if AX_IMU_BUS != AX_IMU_BUS_SOFT
 #include "ax_mpu6050.h"
 volatile uint8_t ax_dmp_ready;
@@ -145,7 +146,15 @@ void AX_MPU6050_DMP_Init(void)
 
 volatile uint32_t g_dmp_data_cnt = 0;   /* DEBUG: counts fresh DMP quaternion samples */
 
-static inline uint8_t update_angles(const long *quat, int16_t *angle)
+#if AX_IMU_ROTATED
+static int16_t reverse_axis(int16_t value)
+{
+	/* +32768 would wrap back to a negative reading. */
+	return value == INT16_MIN ? INT16_MAX : -value;
+}
+#endif
+
+static inline uint8_t update_angles(const long *quat, int16_t *angle, int16_t *gyro, int16_t *acc)
 {
 	g_dmp_data_cnt++;   /* DEBUG: a fresh angle sample arrived */
 	q0=quat[0] / q30;
@@ -157,6 +166,18 @@ static inline uint8_t update_angles(const long *quat, int16_t *angle)
 	ax_roll = atan2(2 * q2 * q3 + 2 * q0 * q1, -2 * q1 * q1 - 2 * q2* q2 + 1)* 57.3; //roll
 	ax_yaw  = atan2(2*(q1*q2 + q0*q3),q0*q0+q1*q1-q2*q2-q3*q3) * 57.3;	//yaw
 
+#if AX_IMU_ROTATED
+	/* Half turn about Z, once per fresh packet. Avoidance uses relative yaw. */
+	ax_roll = -ax_roll;
+	ax_pitch = -ax_pitch;
+	gyro[0] = reverse_axis(gyro[0]);
+	gyro[1] = reverse_axis(gyro[1]);
+	acc[0] = reverse_axis(acc[0]);
+	acc[1] = reverse_axis(acc[1]);
+#else
+	(void)gyro;
+	(void)acc;
+#endif
 	angle[0] = ax_roll*100;
 	angle[1] = ax_pitch*100;
 	angle[2] = ax_yaw*100;
@@ -171,7 +192,7 @@ uint8_t AX_MPU6050_DMP_GetData(int16_t *gyro, int16_t *acc, int16_t *angle)
 	dmp_read_fifo(gyro, acc, quat, &sensor_timestamp, &sensors, &more);
 
 	if ( sensors & INV_WXYZ_QUAT )
-		return update_angles(quat, angle);
+		return update_angles(quat, angle, gyro, acc);
 	return 0;
 }
 
@@ -247,6 +268,6 @@ uint8_t AX_MPU6050_DMP_Finish(int16_t *gyro, int16_t *acc, int16_t *angle)
 		acc[i] = (int16_t)((packet[16 + 2*i] << 8) | packet[17 + 2*i]);
 		gyro[i] = (int16_t)((packet[22 + 2*i] << 8) | packet[23 + 2*i]);
 	}
-	return update_angles(quat, angle);
+	return update_angles(quat, angle, gyro, acc);
 }
 #endif

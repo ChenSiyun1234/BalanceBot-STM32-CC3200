@@ -12,12 +12,23 @@
 /* Includes ------------------------------------------------------------------*/
 #include "stm32f10x.h"
 
+#include "ax_board.h"
+
+#ifdef AX_LED_PIN
 void AX_LED_Init(void);
 
 /* PC13 on-board LED (active low) */
-#define AX_LED_On()           GPIO_ResetBits(GPIOC, GPIO_Pin_13)
-#define AX_LED_Off()          GPIO_SetBits(GPIOC, GPIO_Pin_13)
-#define AX_LED_Toggle()       GPIO_WriteBit(GPIOC, GPIO_Pin_13, (BitAction)(1 - GPIO_ReadInputDataBit(GPIOC, GPIO_Pin_13)))
+#define AX_LED_On()           GPIO_ResetBits(GPIOC, AX_LED_PIN)
+#define AX_LED_Off()          GPIO_SetBits(GPIOC, AX_LED_PIN)
+#define AX_LED_Toggle()       GPIO_WriteBit(GPIOC, AX_LED_PIN, (BitAction)(1 - GPIO_ReadInputDataBit(GPIOC, AX_LED_PIN)))
+
+#else
+/* Low selects the flash. High would feed its unpowered rail on USB alone. */
+#define AX_LED_Init()         ((void)0)
+#define AX_LED_On()           ((void)0)
+#define AX_LED_Off()          ((void)0)
+#define AX_LED_Toggle()       ((void)0)
+#endif
 
 /* Colour aliases (single physical LED) so existing Red/Green calls still build */
 #define AX_LED_Red_Off()      AX_LED_Off()

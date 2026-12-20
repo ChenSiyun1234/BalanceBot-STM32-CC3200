@@ -1,16 +1,10 @@
-/* main.c - STM32F103C8T6 self-balancing cart (discrete-module build).
+/* main.c - STM32F103C8T6 self-balancing cart
  *
- * Hardware (generic "blue pill" C8T6 core board + hand-wired modules):
- *   - MPU6050  : soft I2C  SCL=PB10 SDA=PB11, data-ready INT=PA5 (EXTI9_5, DMP)
- *   - TB6612   : PWMA=PA8(TIM1_CH1) PWMB=PA11(TIM1_CH4)
- *                AIN1/2=PB12/PB13 BIN1/2=PB14/PB15 STBY=PA4
- *   - Encoders : A=TIM2(PA15,PB3)  B=TIM3(PB4,PB5)  [remapped onto FT pins so the
- *                MD220A's 5V Hall signals are safe; default PA0/1/6/7 aren't FT]
- *   - OLED     : JiangXie SSD1306, GND=PB6 VCC=PB7 SCL=PB8 SDA=PB9 (soft I2C)
- *   - HC-05 BT : USART2  TX=PA2  RX=PA3  (Bluetooth command protocol)
- *   - HC-SR04  : TRIG=PB0  ECHO=PA12
- *   - LED      : on-board PC13 (heartbeat)
- *   - UART1    : PA9/PA10 debug printf (optional)
+ * Both: MPU6050 PB10/11, encoder A PA15/PB3, Bluetooth PA2/3, sonar PB0/PA12,
+ *       TB6612 PWM PA8/11, direction PB12-15, STBY PA4, debug TX PA9.
+ * Breadboard: INT PA5, encoder B PB4/5, OLED power PB6/7 and bus PB8/9,
+ *             probe PA0, LED PC13, debug RX PA10.
+ * Rev A: INT PB5, encoder B PB6/7, OLED PC14/15, probe PB4, battery PA0.
  *
  * The balance loop runs in the MPU6050 INT (EXTI9_5_IRQHandler, ax_balance.c).
  * FreeRTOS hosts the slower supervisor tasks (see ax_task.c).
@@ -62,14 +56,14 @@ int main(void)
 	/* Cold-boot settle: let the 3.3V rail + MPU6050 finish powering up before we
 	   init OLED/MPU. Without this settling delay, a cold battery start
 	   runs MPU init too early -> it fails -> the DMP never loads -> the balance ISR
-	   never fires and only the PC13 heartbeat blinks (a manual RESET "fixes" it
+	   never fires and only the breadboard heartbeat blinks (a manual RESET "fixes" it
 	   because the rails are already up). */
 	AX_Delayms(1500);
 
-	AX_JTAG_Set(JTAG_SWD_DISABLE);            /* free PA15/PB3/PB4 for encoders ... */
+	AX_JTAG_Set(JTAG_SWD_DISABLE);            /* free PA15/PB3/PB4 before the encoders and the PB4 probe are set up ... */
 	AX_JTAG_Set(SWD_ENABLE);                  /* ... but keep SWD for flashing */
 
-	AX_LED_Init();                            /* PC13 */
+	AX_LED_Init();
 
 	AX_UART1_Init(230400);                    /* debug printf */
 	AX_UART2_Init(9600);                      /* HC-05 Bluetooth (HC-05 default UART baud) */
@@ -77,7 +71,7 @@ int main(void)
 	AX_URSC_Init();                           /* HC-SR04 (TRIG PB0 / ECHO PA12) */
 
 	AX_ENCODER_A_Init();                       /* TIM2 remap PA15/PB3 (after JTAG off) */
-	AX_ENCODER_B_Init();                       /* TIM3 remap PB4/PB5 */
+	AX_ENCODER_B_Init();
 
 	OLED_Init();
 

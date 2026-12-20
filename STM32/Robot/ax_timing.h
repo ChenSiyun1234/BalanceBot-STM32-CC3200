@@ -3,6 +3,7 @@
  * ax_led.c and ax_sys.c leave it unused. TIM2 CH1 is remapped to PA15 and
  * USART2 hardware flow control is off. PA0 also serves as WKUP, ADC12_IN0,
  * TIM2_CH1/ETR and USART2_CTS. PA0 is not 5 V tolerant.
+ * That is the breadboard. Rev A uses PB4, which is free once JTAG is released.
  */
 #ifndef AX_TIMING_H
 #define AX_TIMING_H
@@ -13,6 +14,7 @@
 
 #if AX_TIMING_PROBE
 #include "stm32f10x.h"
+#include "ax_board.h"
 
 /* This CMSIS predates the DWT definitions used by newer headers. */
 #ifndef DWT
@@ -31,12 +33,12 @@ static __INLINE void AX_TIMING_Init(void)
 {
     GPIO_InitTypeDef gpio;
 
-    RCC_APB2PeriphClockCmd(RCC_APB2Periph_GPIOA, ENABLE);
-    GPIOA->BRR = GPIO_Pin_0;
-    gpio.GPIO_Pin = GPIO_Pin_0;
+    RCC_APB2PeriphClockCmd(AX_PROBE_CLOCK, ENABLE);
+    AX_PROBE_PORT->BRR = AX_PROBE_PIN;
+    gpio.GPIO_Pin = AX_PROBE_PIN;
     gpio.GPIO_Mode = GPIO_Mode_Out_PP;
     gpio.GPIO_Speed = GPIO_Speed_50MHz;
-    GPIO_Init(GPIOA, &gpio);
+    GPIO_Init(AX_PROBE_PORT, &gpio);
 
     CoreDebug->DEMCR |= CoreDebug_DEMCR_TRCENA_Msk;
     DWT->CYCCNT = 0;
@@ -127,22 +129,22 @@ void AX_TIMING_PrintSamples(void)
 
 #define AX_TIMING_ISR_BEGIN() do { \
     uint32_t previous = ax_timing_t0; \
-    GPIOA->BSRR = GPIO_Pin_0; \
+    AX_PROBE_PORT->BSRR = AX_PROBE_PIN; \
     ax_timing_t0 = DWT->CYCCNT; \
     ax_timing_period = ax_timing_t0 - previous; \
     ax_timing_gap = 0; \
 } while (0);
 #define AX_TIMING_ISR_PAUSE() do { \
     ax_timing_gap = DWT->CYCCNT; \
-    GPIOA->BRR = GPIO_Pin_0; \
+    AX_PROBE_PORT->BRR = AX_PROBE_PIN; \
 } while (0);
 #define AX_TIMING_ISR_RESUME() do { \
-    GPIOA->BSRR = GPIO_Pin_0; \
+    AX_PROBE_PORT->BSRR = AX_PROBE_PIN; \
     ax_timing_gap = DWT->CYCCNT - ax_timing_gap; \
 } while (0);
 #define AX_TIMING_ISR_END() do { \
     uint32_t latency = DWT->CYCCNT - ax_timing_t0; \
-    GPIOA->BRR = GPIO_Pin_0; \
+    AX_PROBE_PORT->BRR = AX_PROBE_PIN; \
     AX_TIMING_Record(latency); \
 } while (0);
 #endif

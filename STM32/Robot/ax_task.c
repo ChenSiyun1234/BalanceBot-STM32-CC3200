@@ -8,7 +8,7 @@
  *   Control_Task   - HC-05 commands -> vx/vw targets + obstacle avoidance
  *   Ultra_Task     - ping the HC-SR04 and publish the distance
  *   Disp_Task      - update the OLED
- *   Heartbeat_Task - blink the on-board PC13 LED to show the firmware is alive
+ *   Heartbeat_Task - blink the breadboard PC13 LED to show the firmware is alive
  */
 
 /* Includes ------------------------------------------------------------------*/
@@ -19,6 +19,10 @@
 #include "ax_avoid.h"
 #include "ax_timing.h"
 #include "ax_sysid.h"
+#include "ax_board.h"
+#ifdef AX_VIN_PIN
+#include "ax_vin.h"
+#endif
 
 
 /* Remote control + obstacle avoidance. Runs every 20 ms (AV_TICK in ax_avoid). */
@@ -75,11 +79,24 @@ void Ultra_Task(void* parameter)
    TUNE = the PID gains. */
 void Disp_Task(void* parameter)
 {
+#ifdef AX_VIN_PIN
+	TickType_t last_read = xTaskGetTickCount() - configTICK_RATE_HZ;
+	uint16_t tenths = 0;
+	AX_VIN_Init();
+#endif
 	OLED_Clear();
 
 	while (1)
 	{
 		static uint8_t last_mode = 0xFF;
+#ifdef AX_VIN_PIN
+		TickType_t now = xTaskGetTickCount();
+		if (now - last_read >= configTICK_RATE_HZ)
+		{
+			tenths = (AX_VIN_ReadMillivolts() + 50u) / 100u;
+			last_read = now;
+		}
+#endif
 		if (ax_disp_mode != last_mode) { OLED_Clear(); last_mode = ax_disp_mode; }  /* wipe stale chars on switch */
 
 		if (ax_disp_mode == 0)
@@ -94,7 +111,15 @@ void Disp_Task(void* parameter)
 			/* L2: ultrasonic distance (cm) */
 			OLED_ShowString(2, 1, "Dist:");
 			OLED_ShowNum(2, 6, ax_ultra_distance, 4);
+#ifdef AX_VIN_PIN
+			OLED_ShowString(2, 10, "cm ");
+			OLED_ShowNum(2, 13, tenths / 10, 1);
+			OLED_ShowChar(2, 14, '.');
+			OLED_ShowNum(2, 15, tenths % 10, 1);
+			OLED_ShowChar(2, 16, 'V');
+#else
 			OLED_ShowString(2, 10, "cm   ");
+#endif
 
 			/* L3: remote drive targets */
 			OLED_ShowString(3, 1, "Vx:");
@@ -143,7 +168,7 @@ void Disp_Task(void* parameter)
 }
 
 
-/* Blink the on-board LED (PC13) so it's obvious the firmware is running.
+/* Blink the breadboard LED (PC13) so it's obvious the firmware is running.
    (No serial printing here - USART1 now carries the plot stream from Control_Task;
    the gains/mode are on the OLED.) */
 void Heartbeat_Task(void* parameter)

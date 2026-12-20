@@ -1,63 +1,65 @@
-/* ax_vin.c - STM32 self-balancing cart firmware (adapted from XTARK OpenCTR). */
+#include "ax_board.h"
 
-
+#ifdef AX_VIN_PIN
 #include "ax_vin.h"
+#include "ax_delay.h"
 
-#define ADC_REVISE  99.9
+#define ADC_POLLS 4096u
 
+static uint8_t calibrated;
+static uint16_t last_mv;
 
 void AX_VIN_Init(void)
 {
-	GPIO_InitTypeDef GPIO_InitStructure;
-	ADC_InitTypeDef ADC_InitStructure;
+	GPIO_InitTypeDef pin = {AX_VIN_PIN, GPIO_Speed_2MHz, GPIO_Mode_AIN};
+	ADC_InitTypeDef adc;
+	unsigned polls;
 
-	RCC_APB2PeriphClockCmd(RCC_APB2Periph_GPIOB, ENABLE);
+	RCC_ADCCLKConfig(RCC_PCLK2_Div6);  /* 12 MHz */
+	RCC_APB2PeriphClockCmd(RCC_APB2Periph_GPIOA | RCC_APB2Periph_ADC1, ENABLE);
+	GPIO_Init(GPIOA, &pin);
 
-	GPIO_InitStructure.GPIO_Pin = GPIO_Pin_1;
-	GPIO_InitStructure.GPIO_Mode = GPIO_Mode_AIN;
-	GPIO_Init(GPIOB, &GPIO_InitStructure);
+	ADC_StructInit(&adc);
+	adc.ADC_ExternalTrigConv = ADC_ExternalTrigConv_None;
+	ADC_Init(ADC1, &adc);
+	ADC_Cmd(ADC1, ENABLE);
+	AX_Delayus(2);
 
-	RCC_APB2PeriphClockCmd(RCC_APB2Periph_ADC2, ENABLE);
+	ADC_ResetCalibration(ADC1);
+	for (polls = 0; ADC_GetResetCalibrationStatus(ADC1); ++polls)
+		if (polls == ADC_POLLS) return;
 
-	ADC_InitStructure.ADC_Mode = ADC_Mode_Independent;
-	ADC_InitStructure.ADC_ScanConvMode = DISABLE;
-	ADC_InitStructure.ADC_ContinuousConvMode = DISABLE;
-	ADC_InitStructure.ADC_ExternalTrigConv = ADC_ExternalTrigConv_None;
-	ADC_InitStructure.ADC_DataAlign = ADC_DataAlign_Right;
-	ADC_InitStructure.ADC_NbrOfChannel = 1;
-	ADC_Init(ADC2, &ADC_InitStructure);	
-
-	RCC_ADCCLKConfig(RCC_PCLK2_Div6);
-
-	ADC_RegularChannelConfig(ADC2, ADC_Channel_9, 1, ADC_SampleTime_239Cycles5);
-
-	ADC_Cmd(ADC2, ENABLE);
-
-	ADC_ResetCalibration(ADC2);
-
-	while(ADC_GetResetCalibrationStatus(ADC2));
-
-	ADC_StartCalibration(ADC2);
-
-	while(ADC_GetCalibrationStatus(ADC2)); 	
+	ADC_StartCalibration(ADC1);
+	for (polls = 0; ADC_GetCalibrationStatus(ADC1); ++polls)
+		if (polls == ADC_POLLS) return;
+	calibrated = 1;
 }
 
-
-
-uint16_t AX_VIN_GetVol_X100(void)
+uint16_t AX_VIN_ReadMillivolts(void)
 {
-	uint16_t Input_Vol,temp;
+	if (!calibrated) return 0;
 
-	ADC_SoftwareStartConvCmd(ADC2, ENABLE);  
-
-	while(!ADC_GetFlagStatus(ADC2, ADC_FLAG_EOC ));
-
-	temp = ADC_GetConversionValue(ADC2);
-	
-	Input_Vol = (uint16_t)((3.3*11.0*ADC_REVISE * temp)/4095);	
-	
-	return Input_Vol;
+	/* Schedule this conversion around TIM1 when ADC1 also samples motor current. */
+	ADC_RegularChannelConfig(ADC1, AX_VIN_CHANNEL, 1, ADC_SampleTime_239Cycles5);
+	ADC_ClearFlag(ADC1, ADC_FLAG_EOC);
+	ADC_SoftwareStartConvCmd(ADC1, ENABLE);
+	for (unsigned polls = 0; polls < ADC_POLLS; ++polls)
+	{
+		if (ADC_GetFlagStatus(ADC1, ADC_FLAG_EOC))
+		{
+			uint32_t raw = ADC_GetConversionValue(ADC1);
+			/* 100k over 10k, 3.3 V reference. */
+			uint32_t full_scale = 3300u * 11u * AX_VIN_TRIM_PER_MILLE / 1000u;
+			last_mv = (raw * full_scale + 2047u) / 4095u;
+			return last_mv;
+		}
+	}
+	last_mv = 0;
+	return 0;
 }
 
-
-
+uint8_t AX_VIN_BatteryPresent(void)
+{
+	return last_mv > 5000u;
+}
+#endif

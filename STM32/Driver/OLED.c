@@ -1,31 +1,40 @@
 #include "stm32f10x.h"
 #include "OLED_Font.h"
+#include "ax_board.h"
 
 /*引脚配置*/
-/* C8T6: plug the 4-pin OLED into PB6-PB9. GND=PB6, VCC=PB7 (driven from GPIO as
-   power rails), SCL=PB8, SDA=PB9 (software I2C). */
-#define OLED_W_SCL(x)		GPIO_WriteBit(GPIOB, GPIO_Pin_8, (BitAction)(x))
-#define OLED_W_SDA(x)		GPIO_WriteBit(GPIOB, GPIO_Pin_9, (BitAction)(x))
+#if AX_BOARD == AX_BOARD_REVA
+#include "ax_delay.h"
+/* The pull-ups also have the crystal and its load capacitors on PC14/15 to charge,
+   so wait after releasing a line. A low is driven and needs no wait. */
+#define OLED_WRITE(pin, x) do { BitAction level = (BitAction)(x); \
+	GPIO_WriteBit(AX_OLED_PORT, pin, level); if (level) AX_Delayus(1); } while (0)
+#else
+#define OLED_WRITE(pin, x) GPIO_WriteBit(AX_OLED_PORT, pin, (BitAction)(x))
+#endif
+#define OLED_W_SCL(x)		OLED_WRITE(AX_OLED_SCL, x)
+#define OLED_W_SDA(x)		OLED_WRITE(AX_OLED_SDA, x)
 
 /*引脚初始化*/
 void OLED_I2C_Init(void)
 {
-    RCC_APB2PeriphClockCmd(RCC_APB2Periph_GPIOB, ENABLE);
+    RCC_APB2PeriphClockCmd(AX_OLED_CLOCK, ENABLE);
 
 	GPIO_InitTypeDef GPIO_InitStructure;
 
+	GPIO_InitStructure.GPIO_Speed = AX_OLED_SPEED;
+#ifdef AX_OLED_GND
 	/* PB6 = GND, PB7 = VCC : push-pull outputs powering the OLED from GPIO */
 	GPIO_InitStructure.GPIO_Mode = GPIO_Mode_Out_PP;
-	GPIO_InitStructure.GPIO_Speed = GPIO_Speed_50MHz;
-	GPIO_InitStructure.GPIO_Pin = GPIO_Pin_6 | GPIO_Pin_7;
-	GPIO_Init(GPIOB, &GPIO_InitStructure);
-	GPIO_ResetBits(GPIOB, GPIO_Pin_6);   /* GND */
-	GPIO_SetBits(GPIOB, GPIO_Pin_7);     /* VCC (3.3V) */
+	GPIO_InitStructure.GPIO_Pin = AX_OLED_GND | AX_OLED_VCC;
+	GPIO_Init(AX_OLED_PORT, &GPIO_InitStructure);
+	GPIO_ResetBits(AX_OLED_PORT, AX_OLED_GND);   /* GND */
+	GPIO_SetBits(AX_OLED_PORT, AX_OLED_VCC);     /* VCC (3.3V) */
+#endif
 
-	/* PB8 = SCL, PB9 = SDA : open-drain software I2C */
 	GPIO_InitStructure.GPIO_Mode = GPIO_Mode_Out_OD;
-	GPIO_InitStructure.GPIO_Pin = GPIO_Pin_8 | GPIO_Pin_9;
-	GPIO_Init(GPIOB, &GPIO_InitStructure);
+	GPIO_InitStructure.GPIO_Pin = AX_OLED_SCL | AX_OLED_SDA;
+	GPIO_Init(AX_OLED_PORT, &GPIO_InitStructure);
 	
 	OLED_W_SCL(1);
 	OLED_W_SDA(1);
@@ -301,9 +310,9 @@ void OLED_Init(void)
 	
 	OLED_WriteCommand(0x40);	//设置显示开始行
 	
-	OLED_WriteCommand(0xA1);	//设置左右方向，0xA1正常 0xA0左右反置
+	OLED_WriteCommand(AX_OLED_SEG);	//设置左右方向，0xA1正常 0xA0左右反置
 	
-	OLED_WriteCommand(0xC8);	//设置上下方向，0xC8正常 0xC0上下反置
+	OLED_WriteCommand(AX_OLED_COM);	//设置上下方向，0xC8正常 0xC0上下反置
 
 	OLED_WriteCommand(0xDA);	//设置COM引脚硬件配置
 	OLED_WriteCommand(0x12);
