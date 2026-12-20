@@ -1,7 +1,8 @@
 # Bring-up
 
 One block at a time. If a later step fails, the cart still balances with the parts from step 1.
-None of this has been done yet; the board has not been built.
+None of this has been done yet. The board was ordered on 2026-12-20 and has not been built.
+The firmware named below builds in CI but has never run on this board, so every firmware step here is a plan, not a record.
 
 ## Before anything is plugged in
 
@@ -58,24 +59,45 @@ Leave out: flash, CAN, current sensing, the second IMU socket. The motor cables 
 
 1. Fit the board without modules, switch on, measure 5 V and 3.3 V at J1, J2, J3 and J4.
 2. Leave JP1 alone: it comes bridged to the GY-521 interrupt. Plug in the Blue Pill and the GY-521, then the rest.
-3. Flash the firmware with the changes listed below. Wheels off the ground for the first run.
-4. Check with the probe on J14 that the control interrupt runs at about 200 Hz.
+3. Flash the Rev A build with the four part switches off: `-DAX_BOARD=1` with CMake, or the Keil target `XTARK_ROBOT_REVA`.
+   Wheels off the ground for the first run. What this build changes is listed under Firmware below.
+4. Tilt the cart by hand and check that the pitch angle and the pitch rate move in the same direction.
+5. Set the balance point again: hold the cart where it balances, send `M`, then `W` to store it. The GY-521 is turned half a turn
+   and sits in a new place, so the value stored on the breadboard does not apply.
+6. Flash `XTARK_ROBOT_REVA_TIMING` and check with the probe on J14 pin 1 that the control interrupt runs at about 200 Hz.
 
 ## Step 2: battery voltage
 
 Solder R3 and C5. The MD220A divides the battery by 11 (100k over 10k, from its schematic), so 8.4 V reads 0.76 V at PA0.
-Compare one reading with a meter.
+The Rev A build reads PA0 about once a second and shows the voltage on the OLED. Compare one reading with a meter.
 
 ## Step 3: flash
 
 Solder J16, R8, R11 and R12, then plug in the W25Q64 module. Its header is DI, CLK, GND, DO, CS, VCC; check the names on the module
-against the board before switching on. Read the JEDEC ID first. The PC13 LED lights while the chip is selected, so the heartbeat blink
-has to go before the module is plugged in.
+against the board before switching on. The PC13 LED lights while the chip is selected; the Rev A build no longer blinks it.
+
+Build with `-DAX_USE_FLASH=1`.
+
+1. With the battery on, PC13 and PA10 idle high.
+2. Once PA0 reads a battery the firmware asks the chip for its JEDEC ID (a W25Q64 answers EF 40 17), then scans the sector headers
+   for the end of the last recording. SPI runs in mode 3 at 9 MHz.
+3. From then on every control step is stored as a 20-byte sample. Send `K` to read the log back on USART1 at 230400 baud:
+   `FS <session>` where a recording starts, the samples as `SL` lines, then `FE <records> <dropped>`. It sends 150 records a second.
+   `python tools/timing_capture.py COMx --seconds 60 --out run.csv` writes them to `run_sysid.csv`.
+4. `X` erases the log. Recording starts again when the erase is done.
 
 ## Step 4: CAN
 
-Solder U3, C8, R13, D4, J8, J9, R14, JP2. Start in loopback mode, then add a second node.
-JP2 is fitted on the two end nodes only.
+Solder U3, C8, R13, D4, J8, J9, R14, JP2. JP2 is fitted on the two end nodes only: with the power off and both ends
+terminated, H to L measures about 60 Ω.
+
+Build with `-DAX_USE_CAN=1`. The bus runs at 500 kbit/s and the messages are in `STM32/Driver/ax_can/balancebot.dbc`.
+
+1. Alone on the bus nothing acknowledges a frame. The driver does not retry; it drops the frame and counts it, so the cart is not
+   held up. For a test without a second node, `AX_CAN_Init(1)` selects silent loopback.
+2. With a second node: 0x200 Motion and 0x201 Motors every 20 ms, 0x202 Power every 100 ms, 0x203 Heartbeat every second.
+3. Send 0x100 Drive frames with the rolling counter advancing. 200 ms after the last one the targets set over CAN go back to zero.
+   A Bluetooth drive command takes that axis back from CAN.
 
 ## Step 5: motor current
 
@@ -88,6 +110,11 @@ Solder one channel first (U4, R15, C9, R16, C10, J10, J11).
 3. Compare against a meter in series with the motor at two or three currents.
 4. The reading rises when current leaves AO1 or BO1. Both driver ports have the same pin order in the MD220A manual and schematic,
    although the board is printed with BO1 and BO2 the other way round. Turn each wheel the same way and check that the signs agree.
+
+Build with `-DAX_USE_CURRENT=1`. The firmware takes the zero itself at start, with the motors off, and does not arm until it has it.
+The readings are `ax_current_ma_a`, `ax_current_ma_b` and `ax_current_flags` (1 valid, 2 over-current on A, 4 on B: more than 3 A
+for 0.1 s), in the debugger and in CAN frame 0x202. Nothing acts on them yet. Trim against the meter with
+`AX_CURRENT_TRIM_A_PER_MILLE` and `AX_CURRENT_TRIM_B_PER_MILLE` in `ax_current.h`.
 
 ## Step 6: ICM-42688-P over SPI
 
@@ -102,11 +129,17 @@ INT2. Mine is marked V1.2, so do these two checks before plugging it in.
 1. J5 pin 1 gets 3.3 V, although the module is sold for 3.3 to 5 V. The module appears to have its own small regulator, but with 3.3 V
    at the input no signal pin can rise above 3.3 V even if it does not. PB5 and the SPI pins of the Blue Pill do not accept 5 V.
    The chip runs from 1.71 V to 3.6 V. Measure its supply on the module once; its inputs allow only 0.5 V more than that.
-2. The chip starts in SPI mode and 4-wire is the default. Use SPI mode 0 or 3, the same as the flash. Start at 1 MHz.
-3. Read WHO_AM_I at 0x75. It must return 0x47.
-4. Set INT1 to push-pull (INT_CONFIG, 0x14, bit 1) and clear INT_ASYNC_RESET (INT_CONFIG1, 0x64, bit 4). INT1 starts as open drain,
-   active low, and there is no pull-up on this board. The datasheet says the second bit has to be cleared for INT1 to work properly.
-5. Once the driver works, cut the GY side of JP1 and bridge the other side with solder.
+2. The chip starts in SPI mode and 4-wire is the default. The driver uses mode 3, the same as the flash, at 562.5 kHz for now.
+3. It reads WHO_AM_I at 0x75, which must return 0x47, sets INT1 to push-pull (INT_CONFIG, 0x14, bit 1) and clears INT_ASYNC_RESET
+   (INT_CONFIG1, 0x64, bit 4). INT1 starts as open drain, active low, and there is no pull-up on this board. The datasheet says the
+   second bit has to be cleared for INT1 to work properly.
+4. This build takes its interrupt from the ICM: cut the GY side of JP1 and bridge the other side with solder. Expect a low pulse on
+   INT (J14 pin 3) every 5 ms.
+5. Build with `-DAX_USE_ICM42688=1`. The ICM then replaces the GY-521 in the control loop. `AX_ICM42688_MOUNT` in `ax_icm42688.h`
+   is still the identity matrix: find the real one as its comment says (nose up, left axle end up, upright) and check the signs of
+   pitch and rate before the motors get power. The 0.5 s time constant of the tilt filter is a first guess as well.
+6. With this switch on the cart starts disarmed. Stand it upright and nudge a wheel. If the sensor stops answering for 0.1 s the
+   motors are switched off.
 
 Datasheet DS-000347 rev 1.8: supply p. 13, SPI timing p. 16, SPI modes p. 65, maximum input voltage p. 19, INT_CONFIG p. 66, INT_CONFIG1 p. 86, WHO_AM_I p. 89,
 start-up mode p. 58, 4-wire default p. 94.
@@ -136,20 +169,34 @@ G means ground. J17 pin 10 is the Blue Pill's 3V3 reference. J7 pin 8 is the dri
 Two limits. Only one pin is free for a timing probe; with the display unplugged PC14 and PC15 at J4 can serve as two slow ones.
 USART1 receive is not available, its pin selects the ICM42688. For a two-way serial link unplug the HC-05 and use USART2 at J2.
 
-## Firmware changes
+## Firmware
 
-| What | Now | On this board |
+`-DAX_BOARD=1` selects this board (Keil: the targets `XTARK_ROBOT_REVA` and `XTARK_ROBOT_REVA_TIMING`). The four parts the board adds
+stay off until their switch is set, so each step above can be tried on its own. With Keil the switches are the defaults in
+`STM32/Robot/ax_board.h`.
+
+| Switch | Turns on |
+|---|---|
+| `AX_USE_FLASH` | the W25Q64 recorder and the commands `K` and `X` |
+| `AX_USE_CAN` | CAN at 500 kbit/s |
+| `AX_USE_CURRENT` | the two motor current readings |
+| `AX_USE_ICM42688` | the ICM-42688-P in place of the GY-521 |
+
+What `AX_BOARD=1` itself changes:
+
+| What | Breadboard | This board |
 |---|---|---|
 | Encoder 2 | PB4 and PB5, TIM3 with partial remap | PB6 and PB7, TIM4 without remap |
 | IMU interrupt | PA5, EXTI line 5 | PB5, still EXTI line 5, port B |
-| OLED | PB8 and PB9, powered from PB6 and PB7 | PC14 (SCL), PC15 (SDA), open drain, 2 MHz; remove the PB6 and PB7 outputs |
+| OLED | PB8 and PB9, powered from PB6 and PB7 | PC14 (SCL), PC15 (SDA), open drain, 2 MHz; PB6 and PB7 are no longer outputs |
 | Timing probe | PA0 | PB4 |
-| IMU direction | body of the GY-521 towards the front | body towards the rear, half a turn. `gyro_orientation` should become -1,0,0, 0,-1,0, 0,0,1; check that the pitch angle and the rate `gyro[1]` still have the same sign, wheels off the ground |
+| IMU direction | body of the GY-521 towards the front | body towards the rear, half a turn. The DMP setup stays as it is; roll, pitch and the X and Y rates and accelerations are negated after conversion |
 | OLED image | normal | turned by 180 degrees, the display stands on its pins |
-| New IMU | none | ICM-42688-P on SPI1: chip select PA10, interrupt on PB5, falling edge |
-| Heartbeat LED | PC13 | remove before the flash module is fitted |
+| Battery voltage | not read | PA0, times 11, shown on the OLED |
+| Heartbeat LED | PC13 | not driven; PC13 selects the flash |
+| USART1 | both directions | transmit only; PA10 selects the ICM42688 |
 
-The first three and the IMU direction are enough to balance. Encoder 2 moved because PB5 is not 5 V tolerant (DS5319, table 5) and the encoder signal is 5 V.
+Encoder 2 moved because PB5 is not 5 V tolerant (DS5319, table 5) and the encoder signal is 5 V.
 
 ## Levels on the motor driver pins
 
@@ -162,4 +209,5 @@ below the 5 mA the pin allows, so it is safe as it is.
 
 The Blue Pill runs but the modules have no supply, so any pin driven high feeds current into an unpowered chip.
 The flash allows VCC + 0.4 V on its inputs, so SPI and CAN must stay unconfigured until PA0 reads a battery.
+The firmware waits for more than 5 V at the battery before it sets up SPI or CAN, and lets the pins float again when the battery goes.
 The chip select pull-ups go to the MD220A 3V3 for the same reason.
