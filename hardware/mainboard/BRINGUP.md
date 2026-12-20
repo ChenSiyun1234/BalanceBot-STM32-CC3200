@@ -12,7 +12,6 @@ None of this has been done yet; the board has not been built.
 ## Mounting
 
 The small parts are on the back and everything that plugs in is on the front. Solder the back first, while the board still lies flat.
-If the board arrives in a panel, break it out and file the two short edges before soldering anything. J9 stands less than 1 mm from a tab.
 
 Four metal M3x15 standoffs on the driver's own holes. One M3x16 screw with a spring washer comes up through the lower deck and the
 driver into each standoff, one M3x6 screw goes in from above, so deck, driver and board are clamped together. The pins carry no load. Solder J7 and J18 last: plug the long-tail sockets onto the yellow and the red header of the driver, lower
