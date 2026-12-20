@@ -6,8 +6,12 @@
 
 #define ADC_POLLS 4096u
 
+#if AX_USE_CURRENT
+#include "ax_current.h"
+#else
 static uint8_t calibrated;
 static uint16_t last_mv;
+#endif
 
 void AX_VIN_Init(void)
 {
@@ -32,14 +36,18 @@ void AX_VIN_Init(void)
 	ADC_StartCalibration(ADC1);
 	for (polls = 0; ADC_GetCalibrationStatus(ADC1); ++polls)
 		if (polls == ADC_POLLS) return;
+#if AX_USE_CURRENT
+	AX_CURRENT_StartDMA(0);
+#else
 	calibrated = 1;
+#endif
 }
 
+#if !AX_USE_CURRENT
 uint16_t AX_VIN_ReadMillivolts(void)
 {
 	if (!calibrated) return 0;
 
-	/* Schedule this conversion around TIM1 when ADC1 also samples motor current. */
 	ADC_RegularChannelConfig(ADC1, AX_VIN_CHANNEL, 1, ADC_SampleTime_239Cycles5);
 	ADC_ClearFlag(ADC1, ADC_FLAG_EOC);
 	ADC_SoftwareStartConvCmd(ADC1, ENABLE);
@@ -47,10 +55,7 @@ uint16_t AX_VIN_ReadMillivolts(void)
 	{
 		if (ADC_GetFlagStatus(ADC1, ADC_FLAG_EOC))
 		{
-			uint32_t raw = ADC_GetConversionValue(ADC1);
-			/* 100k over 10k, 3.3 V reference. */
-			uint32_t full_scale = 3300u * 11u * AX_VIN_TRIM_PER_MILLE / 1000u;
-			last_mv = (raw * full_scale + 2047u) / 4095u;
+			last_mv = AX_VIN_Convert(ADC_GetConversionValue(ADC1));
 			return last_mv;
 		}
 	}
@@ -60,6 +65,7 @@ uint16_t AX_VIN_ReadMillivolts(void)
 
 uint8_t AX_VIN_BatteryPresent(void)
 {
-	return last_mv > 5000u;
+	return last_mv > AX_VIN_PRESENT_MV;
 }
+#endif
 #endif
