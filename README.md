@@ -75,6 +75,10 @@ Raw captures and the scripts that turn them into these numbers are in [measureme
 
 Pin-by-pin wiring is in [STM32/WIRING.en.md](STM32/WIRING.en.md) and the parts list in [hardware/BOM.en.md](hardware/BOM.en.md).
 
+<p align="center"><img src="hardware/mainboard/images/top.png" width="420" alt="KiCad render of the Rev A main board: sockets for the Blue Pill and the modules, motor and CAN connectors, two test headers"></p>
+
+<p align="center"><sub>Next: a four-layer main board that plugs onto the driver board in place of the jumper wires and adds flash logging, CAN, motor current sensing and a second IMU. Ordered 2026-12-20, not built yet. The design is in <a href="hardware/mainboard">hardware/mainboard</a>.</sub></p>
+
 ## Problems I ran into
 
 When I pushed the cart, it sped up instead of braking. The telemetry showed the speed loop adding to the push instead of fighting it, so its sign was wrong for this cart's motors. I added a setting that flips the sign live and saves it, and put a short brake test into the [tuning guide](STM32/TUNING.en.md) so the sign gets checked before the speed loop is tuned.
