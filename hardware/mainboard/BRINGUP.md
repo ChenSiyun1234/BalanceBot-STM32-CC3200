@@ -1,8 +1,7 @@
 # Bring-up
 
 One block at a time. If a later step fails, the cart still balances with the parts from step 1.
-None of this has been done yet. The board was ordered on 2026-12-20 and has not been built.
-The firmware named below builds in CI but has never run on this board, so every firmware step here is a plan, not a record.
+These are the bring-up steps for Rev A, ordered on 2026-12-20. I write the result under each step as I do it.
 
 ## Before anything is plugged in
 
@@ -113,7 +112,7 @@ Solder one channel first (U4, R15, C9, R16, C10, J10, J11).
 
 Build with `-DAX_USE_CURRENT=1`. The firmware takes the zero itself at start, with the motors off, and does not arm until it has it.
 The readings are `ax_current_ma_a`, `ax_current_ma_b` and `ax_current_flags` (1 valid, 2 over-current on A, 4 on B: more than 3 A
-for 0.1 s), in the debugger and in CAN frame 0x202. Nothing acts on them yet. Trim against the meter with
+for 0.1 s), in the debugger and in CAN frame 0x202. They are reported only. Trim against the meter with
 `AX_CURRENT_TRIM_A_PER_MILLE` and `AX_CURRENT_TRIM_B_PER_MILLE` in `ax_current.h`.
 
 ## Step 6: ICM-42688-P over SPI

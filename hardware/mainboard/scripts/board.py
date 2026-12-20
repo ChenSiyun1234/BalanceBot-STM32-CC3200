@@ -4,6 +4,7 @@ using its project rules and check against the same schematic.
 """
 import subprocess
 import sys
+import tempfile
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
@@ -17,7 +18,7 @@ FILE = ROOT / 'mainboard.kicad_pcb'
 BIN = Path(sys.executable).parent
 LIB = BIN.parent / 'share/kicad/footprints'
 CLI = BIN / 'kicad-cli.exe'
-TEMP = Path(r'C:\t\balancebot\pcb\main\pcb')
+TEMP = Path(tempfile.gettempdir()) / 'balancebot-mainboard'
 TEMP.mkdir(parents=True, exist_ok=True)
 xml = TEMP / 'main.xml'
 subprocess.run([CLI, 'sch', 'export', 'netlist', '--format', 'kicadxml',

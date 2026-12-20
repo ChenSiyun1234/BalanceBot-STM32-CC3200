@@ -77,7 +77,7 @@ Pin-by-pin wiring is in [STM32/WIRING.en.md](STM32/WIRING.en.md) and the parts l
 
 <p align="center"><img src="hardware/mainboard/images/top.png" width="420" alt="KiCad render of the Rev A main board: sockets for the Blue Pill and the modules, motor and CAN connectors, two test headers"></p>
 
-<p align="center"><sub>Next: a four-layer main board that plugs onto the driver board in place of the jumper wires and adds flash logging, CAN, motor current sensing and a second IMU. Ordered 2026-12-20, not built yet. The design is in <a href="hardware/mainboard">hardware/mainboard</a>.</sub></p>
+<p align="center"><sub>Next: a four-layer main board that plugs onto the driver board in place of the jumper wires and adds flash logging, CAN, motor current sensing and a second IMU. Ordered 2026-12-20. The design is in <a href="hardware/mainboard">hardware/mainboard</a>.</sub></p>
 
 ## Problems I ran into
 
