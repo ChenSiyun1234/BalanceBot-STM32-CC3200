@@ -17,7 +17,7 @@ DRIVE = ((1.005, 250, 0), (6.005, 0, 0))
 BUILD = OUT / "build"
 TRACE = np.dtype([("seq", "u2"), *[(f, "i2") for f in "tilt gyro enc_a enc_b pwm_l pwm_r".split()],
                   ("flags", "u2"), *[(f, "f8") for f in "left right phi omega theta rate".split()],
-                  *[(f, "i2") for f in "vx vw balance_out velocity_out".split()]])
+                  *[(f, "i2") for f in "vx vw balance_out velocity_out ref".split()]], align=True)
 
 
 class Params(C.Structure):
@@ -65,7 +65,7 @@ def _int16(value):
 
 
 def run(scenario="rest", params=None, *, steps=None, initial=None, polarity=1, seed=1, trace=True,
-        first_fresh=True, schedule=None, command_period=4, gains=None):
+        first_fresh=True, schedule=None, command_period=4, gains=None, module=None):
     """Run from power-up. A push uses the force schedule in the parameter file.
 
     Apply (arrival_s, vx, vw) or (arrival_s, letter) on the first task tick
@@ -80,7 +80,8 @@ def run(scenario="rest", params=None, *, steps=None, initial=None, polarity=1, s
     command_period = index(command_period)
     if command_period < 1:
         raise ValueError("command_period must be positive")
-    module = "sysid" if scenario in ("motor", "prbs", "sysid_drive") else "normal"
+    if module is None:
+        module = "sysid" if scenario in ("motor", "prbs", "sysid_drive") else "normal"
     p = Params(**(params or {}))
     if scenario != "push":
         p.force = 0

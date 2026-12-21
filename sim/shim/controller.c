@@ -39,8 +39,10 @@ uint8_t AX_UART2_GetCmd(void)
     pending = 0;
     return c;
 }
-uint8_t AX_AVOID_IsActive(void) { return 0; }
-void AX_AVOID_Toggle(void) {}
+/* O marks an avoidance manoeuvre as running, so a test can see what the control step does during one. */
+static uint8_t avoiding;
+uint8_t AX_AVOID_IsActive(void) { return avoiding; }
+void AX_AVOID_Toggle(void) { avoiding = !avoiding; }
 #include "ax_control.c"
 
 API void letter(uint8_t c)
@@ -56,6 +58,13 @@ API int set_gain(const char *name, int16_t value)
     else if (!strcmp(name, "ax_velocity_kp")) ax_velocity_kp = value;
     else if (!strcmp(name, "ax_velocity_ki")) ax_velocity_ki = value;
     else if (!strcmp(name, "ax_deadzone")) ax_deadzone = value;
+#if AX_CMD_SHAPE
+    else if (!strcmp(name, "ax_cmd_shape")) ax_cmd_shape = value;
+    else if (!strcmp(name, "ax_cmd_accel")) ax_cmd_accel = value;
+    else if (!strcmp(name, "ax_cmd_tau_ms")) ax_cmd_tau_ms = value;
+    else if (!strcmp(name, "ax_ff_accel")) ax_ff_accel = value;
+    else if (!strcmp(name, "ax_ff_vel")) ax_ff_vel = value;
+#endif
     else return -1;
     return 0;
 }
@@ -77,6 +86,9 @@ API void control(trace_t *row, int side)
     Balance_ControlStep(fresh);
     row->balance_out = ax_balance_out;
     row->velocity_out = ax_velocity_out;
+#if AX_CMD_SHAPE
+    row->ref = (int16_t)roundf(v_ref * 1000);
+#endif
     row->left = ax_wheel_vel_l;
     row->right = ax_wheel_vel_r;
     row->pwm_l = left;

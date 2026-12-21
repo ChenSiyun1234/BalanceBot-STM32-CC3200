@@ -8,7 +8,7 @@ typedef struct {
     uint16_t flags;
     double left, right; /* actual firmware velocities, m/s */
     state_t state;      /* at interrupt entry */
-    int16_t vx, vw, balance_out, velocity_out;
+    int16_t vx, vw, balance_out, velocity_out, ref;
 } trace_t;
 
 typedef struct sim sim_t;

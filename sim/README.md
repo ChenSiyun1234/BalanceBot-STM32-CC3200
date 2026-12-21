@@ -13,7 +13,7 @@ python -m balancesim.validate
 ```
 
 The build uses CC, then gcc or cc, then the installed Python compiler package.
-It produces the plant and two controller libraries in out/build. I use
+It produces the plant and three controller libraries in out/build. I use
 `python -m pytest -q` for regression tests and `python -m balancesim.sim`
 for throughput. The plots and fitted values go into ignored out/.
 
@@ -28,6 +28,11 @@ AX_MPU6050_DMP_GetData in shim/controller.c.
 I use `run("drive")` to balance at rest, drive and stop, or pass my own
 `schedule` of arrival times and velocity targets. I run `python -m balancesim.response`
 to print the response and plot speed, tilt and PWM in `out/response.png`.
+
+I run `python -m balancesim.ensemble` to compare [drive command shaping](docs/drive.md)
+across plants selected by push recovery. I use `run("drive", module="stock")`
+for the compiled-out path and `run("drive", gains={"ax_cmd_shape": 1})` to
+follow the shaped reference in `ref` (mm/s, firmware sign).
 
 I guessed the loaded mass, wheel mass, mass distribution, inertias (the rotors'
 reflected inertia is still zero), rolling

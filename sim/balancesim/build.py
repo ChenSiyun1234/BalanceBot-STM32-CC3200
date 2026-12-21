@@ -1,4 +1,4 @@
-"""Build the host plant and both controller modules."""
+"""I build the host plant and three controller modules."""
 import os
 from pathlib import Path
 import shlex
@@ -29,10 +29,12 @@ def build():
     if os.name != "nt":
         flags += ["-fPIC", "-fvisibility=hidden"]
     firmware = ["shim/controller.c", "../STM32/Robot/ax_robot.c"]
+    shaped = firmware + ["-DAX_CMD_SHAPE=1"]
     for name, sources in [
         ("plant", ["core/plant.c", "core/sil.c"]),
-        ("normal", firmware),
-        ("sysid", firmware + ["-DAX_SYSID_LOG=1", "-DAX_SYSID_EXCITE=1"]),
+        ("stock", firmware + ["-DAX_CMD_SHAPE=0"]),
+        ("normal", shaped),
+        ("sysid", shaped + ["-DAX_SYSID_LOG=1", "-DAX_SYSID_EXCITE=1"]),
     ]:
         target = out / (name + EXT)
         subprocess.run(cc + flags + sources + link + ["-o", str(target)], cwd=ROOT, check=True)
