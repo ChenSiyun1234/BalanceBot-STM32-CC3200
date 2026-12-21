@@ -37,6 +37,16 @@
 
 #include "OLED.h"          //JiangXie SSD1306 I2C OLED (GND=PB6, VCC=PB7, SCL=PB8, SDA=PB9)
 
+#ifndef AX_SYSID_LOG
+#define AX_SYSID_LOG 0
+#endif
+#ifndef AX_SYSID_EXCITE
+#define AX_SYSID_EXCITE 0
+#endif
+#ifndef AX_CMD_SHAPE
+#define AX_CMD_SHAPE AX_SYSID_LOG
+#endif
+
 #define  PI           3.1416
 #define  SQRT3        1.732
 #define  PID_RATE     200      /* balance ISR rate = IMU interrupt rate, measured 199.8 Hz (2026-12-16) */
@@ -149,6 +159,14 @@ extern int16_t  ax_velocity;
 extern int16_t  ax_velocity_out;	
 extern int16_t  ax_velocity_kp;	
 extern int16_t  ax_velocity_ki;	   
+
+#if AX_CMD_SHAPE
+extern int16_t  ax_cmd_shape;
+extern int16_t  ax_cmd_accel;
+extern int16_t  ax_cmd_tau_ms;
+extern int16_t  ax_ff_accel;
+extern int16_t  ax_ff_vel;
+#endif
 
 extern int16_t  ax_turn_gyro;
 extern int16_t  ax_turn_out;

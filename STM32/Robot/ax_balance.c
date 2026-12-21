@@ -59,6 +59,11 @@ static volatile uint8_t imu_lost;
 #define AX_SYSID_IMPLEMENTATION
 #include "ax_sysid.h"
 
+#if AX_CMD_SHAPE
+#include "ax_avoid.h"
+static float ramp, v_ref;   /* drive reference: the command after the slew limit, and after smoothing (m/s) */
+#endif
+
 volatile uint32_t g_balance_isr_cnt = 0;   /* DEBUG: increments each data-ready balance ISR */
 
 /* Bring-up safety caps on each OUTER loop's contribution (PWM counts; rail = +/-3600).
@@ -340,6 +345,35 @@ int16_t Balance_VelocityCtl(int16_t t_vx, float r_vx)
 
     velocity_integral += velocity_bias * CONTROL_DT;           /* metres per ISR step */
     velocity_target = t_vx * 0.001f * CONTROL_DT;              /* mm/s target -> metres per step */
+#if AX_CMD_SHAPE
+    float cmd = t_vx * 0.001f;
+    int16_t feed_forward = 0;
+    /* an avoidance manoeuvre keeps the plain command: its brake and reverse times were set for that response */
+    if (ax_cmd_shape && ax_robot_move_enable && !AX_AVOID_IsActive())
+    {
+        float step = ax_cmd_accel * 0.001f * CONTROL_DT;
+        float tau = (ax_cmd_tau_ms < 10 ? 10 : ax_cmd_tau_ms) * 0.001f;
+        float a_ref, ff;
+
+        if (step <= 0) ramp = cmd;
+        else if (cmd > ramp + step) ramp += step;
+        else if (cmd < ramp - step) ramp -= step;
+        else ramp = cmd;
+
+        a_ref = (ramp - v_ref) / tau;
+        v_ref += a_ref * CONTROL_DT;
+        /* I end the exponential tail below 0.001 mm/s so auto-midpoint can resume. */
+        if (ramp == 0 && fabsf(v_ref) < 1e-6f) v_ref = 0;
+        velocity_target = v_ref * CONTROL_DT;
+
+        ff = ax_ff_accel * a_ref + ax_ff_vel * v_ref;
+        if (ff > VEL_OUT_LIMIT) ff = VEL_OUT_LIMIT;
+        else if (ff < -VEL_OUT_LIMIT) ff = -VEL_OUT_LIMIT;
+        feed_forward = (int16_t)ff;
+    }
+    else
+        ramp = v_ref = ax_robot_move_enable ? cmd : 0;
+#endif
     velocity_integral += velocity_target;
 
     /* hold the integral at 0 whenever disarmed OR while vKi==0 (the whole P-only
@@ -355,6 +389,9 @@ int16_t Balance_VelocityCtl(int16_t t_vx, float r_vx)
     p_out = -ax_velocity_kp * velocity_bias;
     i_out = -ax_velocity_ki * velocity_integral;
     out = p_out + i_out;
+#if AX_CMD_SHAPE
+    if (feed_forward) out -= feed_forward;
+#endif
 
     return out;
 }
@@ -461,6 +498,9 @@ void Balance_AutoMidpoint(void)
     if ( ax_robot_move_enable == 0
       || ax_midcal_enable     == 0
       || ax_robot_vx != 0 || ax_robot_vw != 0
+#if AX_CMD_SHAPE
+      || v_ref != 0
+#endif
       || dev > 500 || dev < -500
       || ax_balance_gyro > 500 || ax_balance_gyro < -500
       || ax_wheel_vel_l > 0.06 || ax_wheel_vel_l < -0.06      /* 4+ encoder counts per step, */

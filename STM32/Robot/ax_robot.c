@@ -72,6 +72,15 @@ int16_t  ax_velocity_kp = 2300;  /* tuned as 4600 (2026-06-16) when wheel speed 
                                     with the 200 Hz time-base fix so the loop output is unchanged */
 int16_t  ax_velocity_ki = 4400;  /* user-tuned working value (2026-06-16) */
 
+#if AX_CMD_SHAPE
+/* Drive command shaping and feed-forward (BT 'Q' toggles it; see sim/docs/drive.md). RAM only. */
+int16_t  ax_cmd_shape  = 0;    /* 1: ramp and smooth the drive command and feed it forward. 0: the plain command */
+int16_t  ax_cmd_accel  = 500;  /* acceleration limit of the reference, mm/s^2 (from the simulation ensemble) */
+int16_t  ax_cmd_tau_ms = 60;   /* smoothing after the ramp, ms */
+int16_t  ax_ff_accel   = 450;  /* PLACEHOLDER, PWM counts per m/s^2 of reference acceleration: from the simulation ensemble */
+int16_t  ax_ff_vel     = 0;    /* PLACEHOLDER, PWM counts per m/s of reference speed: vKp - kv, kv from the cart's motor test */
+#endif
+
 int16_t  ax_turn_gyro;
 int16_t  ax_turn_out;
 int16_t  ax_turn_kp = 1000;

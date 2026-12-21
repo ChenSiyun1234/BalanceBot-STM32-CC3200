@@ -258,6 +258,7 @@ The command set is single-character and case-insensitive.
 | Key | Action |
 |-----|--------|
 | `V` | toggle the **velocity loop** on/off (ON by default) |
+| `Q` | toggle drive **command shaping + feed-forward** on/off (logging builds only, OFF at boot) |
 | `T` | toggle the **turn loop** on/off (OFF by default) |
 | `Y` | **flip the velocity-loop sign** (brake vs assist) — see the brake test |
 | `D` | toggle the OLED between the **RUN** and **TUNE** views |

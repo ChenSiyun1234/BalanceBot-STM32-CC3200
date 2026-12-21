@@ -36,11 +36,12 @@ I designed the balance control. The cascaded loop runs in the **MPU-6050 interru
 
 ## Bluetooth command set
 
-HC-05 on **USART2 @ 9600** (transparent SPP). Send single characters from any BT serial app (*Serial Bluetooth Terminal* on Android works well — map each letter to a macro button). Parsed in `Robot/ax_control.c`. The 21 commands are listed below.
+HC-05 on **USART2 @ 9600** (transparent SPP). Send single characters from any BT serial app (*Serial Bluetooth Terminal* on Android works well — map each letter to a macro button). Parsed in `Robot/ax_control.c`.
 
 | Group | Keys |
 |-------|------|
 | **Drive** | `F` fwd · `B` back · `L`/`R` turn · `S` stop · `O` toggle avoidance |
+| **Drive shaping** | `Q` toggle command shaping + feed-forward (logging builds only, off at boot) |
 | **Loops/view** | `V` velocity loop · `T` turn loop · `Y` flip velocity sign · `C` auto-midpoint · `D` OLED RUN/TUNE view |
 | **Tune** | `1`–`5` select Kp / Kd / vKp / vKi / dead-zone · `+`/`-` step · `M` capture midpoint |
 | **Save** | `W` save all to flash (verified) · `Z` erase saved config |

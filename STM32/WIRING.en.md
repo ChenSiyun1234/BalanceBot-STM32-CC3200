@@ -225,6 +225,7 @@ UART **must cross over**: module TXD → MCU RX, MCU TX → module RXD.
 | `L` / `R` | Turn left / right (±60 °/s) |
 | `S` | Stop (vx = vw = 0, still balancing) |
 | `O` | Toggle ultrasonic avoidance mode |
+| `Q` | Toggle drive command shaping + feed-forward (logging builds only, off at boot) |
 
 *Loops / view:*
 

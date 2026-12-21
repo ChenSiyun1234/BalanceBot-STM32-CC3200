@@ -238,6 +238,7 @@ if (ax_velocity_enable && ax_robot_move_enable && ax_robot_vx == 0 && ax_robot_v
 | 键 | 作用 |
 |----|------|
 | `V` | 切换**速度环** on/off（单独验证速度环用） |
+| `Q` | 切换行驶指令的**整形 + 前馈** on/off（只在带日志的固件里有，上电默认关） |
 | `T` | 切换**转向环** on/off（**一次只开一个**；都关 = 纯角度环） |
 | `1` | 选中 **balance Kp**（之后用 +/- 调） |
 | `2` | 选中 **balance Kd** |

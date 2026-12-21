@@ -4,6 +4,7 @@
  * any other byte (CR/LF, etc.) is ignored.
  *
  *   DRIVE:  F=fwd  B=back  L=left  R=right  S=stop      O=toggle obstacle-avoidance
+ *           Q=toggle drive command shaping + feed-forward (logging builds, AX_CMD_SHAPE=1)
  *   LOOPS:  V=velocity loop on/off   T=turn loop on/off   Y=flip velocity-loop sign
  *           D=toggle OLED RUN/TUNE view   C=toggle auto-midpoint
  *   TUNE :  1=balance Kp  2=balance Kd  3=velocity Kp  4=velocity Ki  5=motor deadzone
@@ -80,6 +81,9 @@ void AX_CTL_Cmd(void)
 			case 'O': AX_AVOID_Toggle();                                    break;
 
 			/* --- live PID tuning --- */
+#if AX_CMD_SHAPE
+			case 'Q': ax_cmd_shape       = !ax_cmd_shape;          break;   /* drive command shaping + feed-forward on/off */
+#endif
 			case 'V': ax_velocity_enable = !ax_velocity_enable;    break;   /* velocity loop on/off */
 			case 'T': ax_turn_enable     = !ax_turn_enable;        break;   /* turn loop on/off */
 			case 'Y': ax_vel_sign        = (int8_t)-ax_vel_sign;   break;   /* flip velocity sign live (brake vs assist) */

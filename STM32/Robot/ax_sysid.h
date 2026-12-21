@@ -6,7 +6,7 @@
  * tilt  pitch in 0.01 deg, gyro raw pitch rate (0.061 deg/s per count)
  * encA, encB  encoder counts in this 5 ms step as read from TIM2 / TIM3, TIM4 on Rev A (B counts the other way)
  * pwmL, pwmR  what was sent to the motor driver, -3600..3600 (0 while the motors are off)
- * flags 1 new IMU sample, 2 motors on, 4 test signal active, 8 motor test, 16 drive test
+ * flags 1 new IMU sample, 2 motors on, 4 test signal active, 8 motor test, 16 drive test, 32 command shaping on
  * vx, vw  forward (mm/s) and turn targets used by this step
  * SD <n> counts steps dropped because the buffer was full.
  *
@@ -23,12 +23,8 @@
 #define AX_SYSID_H
 
 #ifndef AX_SYSID_LOG
-#define AX_SYSID_LOG 0
+#error "include ax_robot.h first: it sets the AX_SYSID_LOG, AX_SYSID_EXCITE and AX_CMD_SHAPE defaults"
 #endif
-#ifndef AX_SYSID_EXCITE
-#define AX_SYSID_EXCITE 0
-#endif
-
 #if AX_SYSID_EXCITE && !AX_SYSID_LOG
 #error "AX_SYSID_EXCITE needs AX_SYSID_LOG"
 #endif
@@ -71,6 +67,7 @@ void AX_SYSID_PrintSamples(void);
 #define AX_SYSID_FLAG_SIGNAL    4u
 #define AX_SYSID_FLAG_MOTORTEST 8u
 #define AX_SYSID_FLAG_DRIVE    16u
+#define AX_SYSID_FLAG_SHAPE    32u
 
 #if AX_SYSID_LOG
 static volatile AX_SYSID_Sample ax_sysid_samples[AX_SYSID_CAPACITY];
@@ -248,12 +245,15 @@ static void AX_SYSID_Record(uint8_t fresh, int16_t tilt, int16_t gyro, int16_t e
     uint32_t head = ax_sysid_head, slot;
 #endif
     uint16_t seq = ax_sysid_seq++;
+    uint16_t flags = (fresh ? AX_SYSID_FLAG_FRESH : 0u)
+                   | (motors_on ? AX_SYSID_FLAG_MOTORS : 0u) | ax_sysid_signal_flags;
+#if AX_CMD_SHAPE
+    if (ax_cmd_shape) flags |= AX_SYSID_FLAG_SHAPE;
+#endif
 #if AX_USE_FLASH
     AX_SYSID_Sample sample = {
         seq, tilt, gyro, enc_a, enc_b, pwm_l, pwm_r,
-        (uint16_t)((fresh ? AX_SYSID_FLAG_FRESH : 0u)
-                 | (motors_on ? AX_SYSID_FLAG_MOTORS : 0u) | ax_sysid_signal_flags),
-        ax_robot_vx, ax_robot_vw
+        flags, ax_robot_vx, ax_robot_vw
     };
     if (ax_log_state == LOG_RECORDING) AX_LOG_Append(&sample);
     if (ax_log_state == LOG_DUMPING) return;   /* keep live SL out of the replay */
@@ -276,9 +276,7 @@ static void AX_SYSID_Record(uint8_t fresh, int16_t tilt, int16_t gyro, int16_t e
     ax_sysid_samples[slot].enc_b = enc_b;
     ax_sysid_samples[slot].pwm_l = pwm_l;
     ax_sysid_samples[slot].pwm_r = pwm_r;
-    ax_sysid_samples[slot].flags = (uint16_t)((fresh ? AX_SYSID_FLAG_FRESH : 0u)
-                                             | (motors_on ? AX_SYSID_FLAG_MOTORS : 0u)
-                                             | ax_sysid_signal_flags);
+    ax_sysid_samples[slot].flags = flags;
     ax_sysid_samples[slot].vx = ax_robot_vx;
     ax_sysid_samples[slot].vw = ax_robot_vw;
 #endif
