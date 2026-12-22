@@ -12,6 +12,7 @@ from .build import ROOT, OUT, EXT
 SPEC = json.loads((ROOT / "params/initial.json").read_text(encoding="utf-8"))
 DEFAULT = {k: v["value"] for k, v in SPEC.items()}
 DT = 1 / 200
+POLICY_SIZE = 12*5 + 12
 # Arrive one interrupt past a task tick so the wait shows up in the response.
 DRIVE = ((1.005, 250, 0), (6.005, 0, 0))
 BUILD = OUT / "build"
@@ -76,7 +77,8 @@ def _int16(value):
 
 
 def run(scenario="rest", params=None, *, steps=None, initial=None, polarity=1, seed=1, trace=True,
-        first_fresh=True, schedule=None, command_period=4, gains=None, module=None, law=None):
+        first_fresh=True, schedule=None, command_period=4, gains=None, module=None, law=None,
+        policy=None):
     """Run from power-up. A push uses the force schedule in the parameter file.
 
     Apply (arrival_s, vx, vw) or (arrival_s, letter) on the first task tick
@@ -112,6 +114,15 @@ def run(scenario="rest", params=None, *, steps=None, initial=None, polarity=1, s
         controller.command.restype = None
         controller.letter.argtypes = [C.c_char]
         controller.letter.restype = None
+        if policy is not None:
+            if module != "normal" or law is not None:
+                raise ValueError("I need the normal module and no other law for a policy")
+            weights = np.ascontiguousarray(policy, dtype=np.float32)
+            if weights.shape != (POLICY_SIZE,) or not np.isfinite(weights).all():
+                raise ValueError(f"I need {POLICY_SIZE} finite policy weights")
+            controller.set_policy.argtypes = [ptr]
+            controller.set_policy.restype = None
+            controller.set_policy(weights.ctypes.data)
         if law is not None:
             which, kd, k1, k2 = law
             if module != "normal" or which not in (0, 1, 2) or (which and kd <= 0):

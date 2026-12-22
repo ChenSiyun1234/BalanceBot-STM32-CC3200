@@ -42,6 +42,10 @@ I use `python -m balancesim.lqr` to [design the four gains and feed-forward](doc
 I run `python -m balancesim.compare` to compare the shipped gains, LQR and
 two candidate reaching laws on the same plants.
 
+I use `python -m balancesim.getup` to check how far I can lean on a skid
+and still stand within grip. I [train a correction to the linear law](docs/learn.md)
+and compare it with the shipped gains and nominal LQR on ten tasks.
+
 I guessed the loaded mass, wheel mass, mass distribution, inertias (the rotors'
 reflected inertia is still zero), rolling
 radius, charged battery voltage, drive losses, motor constants, IMU latency,

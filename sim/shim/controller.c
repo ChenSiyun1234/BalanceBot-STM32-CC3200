@@ -84,11 +84,14 @@ API int set_gain(const char *name, int16_t value)
 
 #if AX_CMD_SHAPE && !AX_SYSID_LOG
 /* I compare reaching laws only in the normal simulation module, outside the firmware. */
+enum { INPUTS = 5, HIDDEN = 12 };
+static float policy[HIDDEN*INPUTS + HIDDEN], delta;
 static int law;
 static float slope, root_gain, integral_gain, integral;
 
 API void set_law(int which, float kd, float k1, float k2)
 {
+    delta = 0;
     law = which;
     slope = kd;
     root_gain = k1;
@@ -96,20 +99,49 @@ API void set_law(int which, float kd, float k1, float k2)
     integral = 0;
 }
 
+API void set_policy(const float *weights)
+{
+    memcpy(policy, weights, sizeof policy);
+    set_law(3, 0, 0, 0);
+}
+
+static float correction(float linear, float previous)
+{
+    float x[INPUTS] = {
+        0.01f * (ax_balance_angle - ax_middle_angle) / 30,
+        0.061f * ax_balance_gyro / 300,
+        0.5f * (ax_wheel_vel_l + ax_wheel_vel_r),
+        linear / 3600, previous / 3600
+    };
+    float sum = 0;
+    for (int j = 0; j < HIDDEN; ++j) {
+        float h = 0;
+        for (int i = 0; i < INPUTS; ++i)
+            h += policy[j*INPUTS + i] * x[i];
+        sum += policy[HIDDEN*INPUTS + j] * tanhf(h);
+    }
+    return 3600 * tanhf(sum);
+}
+
 static void apply_law(void)
 {
     if (!ax_robot_move_enable) {
-        integral = 0;
+        integral = delta = 0;
         return;
     }
     float linear = ax_balance_out + ax_velocity_out;
-    float s = linear / slope;
-    float sign = (s > 0) - (s < 0);
-    integral += integral_gain * sign * CONTROL_DT;
-    integral = fmaxf(-3000, fminf(3000, integral));
-    float u = root_gain * sqrtf(fabsf(s)) * sign + integral;
-    /* I keep kd*s exact so a zero correction preserves every PWM count. */
-    if (law == 2) u += linear;
+    float u;
+    if (law == 3) {
+        delta = correction(linear, delta);
+        u = linear + delta;
+    } else {
+        float s = linear / slope;
+        float sign = (s > 0) - (s < 0);
+        integral += integral_gain * sign * CONTROL_DT;
+        integral = fmaxf(-3000, fminf(3000, integral));
+        u = root_gain * sqrtf(fabsf(s)) * sign + integral;
+        if (law == 2) u += linear;
+    }
     if (u > 0) u += ax_deadzone;
     else if (u < 0) u -= ax_deadzone;
     left = right = (int16_t)fmaxf(-3600, fminf(3600, u));
