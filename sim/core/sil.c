@@ -111,12 +111,13 @@ void sim_step(sim_t *s, int n, trace_t *out)
     for (int k = 0; k < n; ++k, ++s->tick) {
         int fresh = s->first_fresh ^ (s->tick & 1);
         trace_t row = {.seq = (uint16_t)s->tick, .flags = fresh, .state = s->cart.x};
+        double time = s->tick*DT;
+        double force = time >= p->onset && time < p->onset+p->duration ? p->force : 0;
+        if (out) plant_grip(&s->cart, s->pwm, force, &row.traction, &row.normal);
         sensors(s, &row);
         s->control(&row, s->cart.side);
         if (out) out[k] = row;
 
-        double time = s->tick*DT;
-        double force = time >= p->onset && time < p->onset+p->duration ? p->force : 0;
         double pwm = s->polarity*(row.pwm_l + row.pwm_r)*0.5;
         advance(&s->cart, fresh, s->pwm, pwm, force);
         s->pwm = pwm;

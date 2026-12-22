@@ -25,6 +25,10 @@ be active in a process. Reset unloads the controller so its static state
 starts clean. I keep AX_IMU_BUS at zero. New driver stubs go next to
 AX_MPU6050_DMP_GetData in shim/controller.c.
 
+I set `slope` in radians and use `ripple` or `bump` to vary the grade along the path.
+I use `run("push", dict(force=10, reach=0.04, rise=0.08))` to let the body land on the floor.
+I check `normal` is positive before comparing `abs(traction)/normal` with tyre friction.
+
 I use `run("drive")` to balance at rest, drive and stop, or pass my own
 `schedule` of arrival times and velocity targets. I run `python -m balancesim.response`
 to print the response and plot speed, tilt and PWM in `out/response.png`.

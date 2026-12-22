@@ -2,9 +2,9 @@
 
 ## Coordinates and signs
 
-I choose positive horizontal travel in the direction of positive motor PWM. I call
+I choose positive travel along the ground in the direction of positive motor PWM. I call
 that forward. This is a wiring hypothesis to check on the cart. Gravity points down.
-The ground is level. The axle is at \(x=r\phi\), with absolute wheel angle \(\phi\)
+I use \(s=r\phi\) for axle travel, with absolute wheel angle \(\phi\)
 increasing forward. The body leans forward through \(\theta\) from upward vertical.
 Both positive rotations are clockwise when forward is to the right. Angles in the
 integrator are radians. The state is \((\phi,\dot\phi,\theta,\dot\theta)\).
@@ -16,7 +16,7 @@ integrator are radians. The state is \((\phi,\dot\phi,\theta,\dot\theta)\).
 | Shaft motion | \(w=\dot\phi-\dot\theta\), motor speed \(Nw\) relative to the housing |
 | Raw timers | A gets minus and B gets plus the increment of \((\phi-\theta)2496/(2\pi)\) |
 | Firmware wheel signals | left = A times WHEEL_SCALE, right = minus B times WHEEL_SCALE. Both read negative for forward shaft motion |
-| External input | positive horizontal force at a point along the body above the axle |
+| External input | I apply a forward force at the axle and a forward pitch moment on the upright body |
 
 At rest a forward lean therefore gives a positive angle-loop PWM. A positive wheel
 speed in world coordinates with fixed pitch gives negative readings on both channels.
@@ -34,10 +34,9 @@ wheel pair on the absolute wheel coordinate. The two motor rotors turn \(N\) tim
 faster than the shaft, and they turn relative to the body, so their reflected
 inertia \(J_m\) (both rotors, times \(N^2\)) belongs to the relative coordinate
 \(\phi-\theta\). \(I\) is body inertia about its own
-centre of mass, which is at \((r\phi+l\sin\theta,l\cos\theta)\) relative to
+centre of mass. On level ground I put it at \((r\phi+l\sin\theta,l\cos\theta)\) relative to
 the origin at initial axle height. I assume identical drives, rigid rolling
-without slip, no yaw, no suspension and no ground impact. The trace after a
-fall only tests the firmware cutoff.
+without slip, no yaw and no suspension. I switch body contact off by default.
 
 Squaring the centre velocity, adding wheel translation and both rotations, and adding
 \(\tfrac12 J_m(\dot\phi-\dot\theta)^2\) for the rotors gives
@@ -79,6 +78,119 @@ is conserved. Eliminating axle acceleration near upright gives the growing
 pole \(\sqrt{mgl/(D-B^2/A)}\) with \(B\) taken at \(\theta=0\). With the body supported on its side
 I instead hold pitch and translation fixed, set roll to 90 degrees for the
 firmware and integrate \((J+J_m)\ddot\phi=\tau\).
+
+## Slope and uneven ground
+
+I add the angle of the surface profile to a constant uphill angle. I use
+\(L\) for `wavelength`, \(b\) for `bump`, \(s_0\) for `bump_at` and
+\(L_b\) for `bump_length`. I differentiate the sinusoid and the raised cosine
+\(b[1-\cos(2\pi(s-s_0)/L_b)]/2\) to get
+
+\[
+ h'(s)=\mathrm{ripple}\,\frac{2\pi}{L}\cos(2\pi s/L)
+ +\begin{cases}
+ (b\pi/L_b)\sin(2\pi(s-s_0)/L_b)&s_0\le s\le s_0+L_b,\\
+ 0&\text{elsewhere},
+ \end{cases}
+ \qquad \alpha=\mathrm{slope}+\arctan h'(s).
+\]
+
+I take the tangent at the axle for both wheels and both body points. I ignore
+curvature, so I hold \(\alpha\) fixed when taking time derivatives and update it
+at each integration stage. I keep the IMU angle \(\theta\) relative to vertical.
+I use \(\beta=\theta+\alpha\) for lean from the ground normal.
+
+In forward and upward world coordinates I add the axle velocity
+\(r\dot\phi(\cos\alpha,\sin\alpha)\) to the body centre's velocity relative to
+the axle, \(l\dot\theta(\cos\theta,-\sin\theta)\). Their dot product gives the
+cross term in \(T\), so I use \(B=mlr\cos\beta-J_m\) and keep \(A,D\).
+On a ramp I use \(V=mgl\cos\theta+Mgr\phi\sin\alpha\). Substituting in the
+two equations above gives
+
+\[
+ A\ddot\phi+B\ddot\theta=\tau+rF-Mgr\sin\alpha+mlr\sin\beta\,\dot\theta^2,
+ \qquad
+ B\ddot\phi+D\ddot\theta=-\tau+mgl\sin\theta+Fh\cos\theta .
+\]
+
+I keep the push as a force \(F\) along the ground at the axle plus the same
+pitch moment \(Fh\cos\theta\) as on level ground. For a single horizontal push
+on a ramp I would have to project the force onto the tangent and normal.
+With no push or body contact I get \(\tau=Mgr\sin\alpha=mgl\sin\theta\)
+at rest. I ignore terrain and contact in the supported side test.
+
+| Parameter | Default | Unit | Bounds | How I use it |
+| --- | ---: | --- | --- | --- |
+| `slope` | 0 | rad | -0.35 to 0.35 | I tilt the ground uphill for positive angles. |
+| `ripple` | 0 | m | 0 to 0.01 | I set the sinusoid's amplitude. |
+| `wavelength` | 0.2 | m | 0.02 to 2 | I repeat the sinusoid over this distance. |
+| `bump` | 0 | m | 0 to 0.02 | I set the peak height of one raised cosine. |
+| `bump_at` | 0.3 | m | -5 to 5 | I start the bump here. |
+| `bump_length` | 0.05 | m | 0.01 to 1 | I end the bump this far from its start. |
+| `reach` | 0 | m | 0 to 0.12 | I place points this far ahead of and behind the body axis. Zero disables contact. |
+| `rise` | 0.01 | m | -0.03 to 0.15 | I place both points this far along the body axis from the axle. |
+| `scrape` | 0.3 | 1 | 0 to 1.5 | I multiply the body support force by this friction coefficient. |
+
+## Body contact
+
+I rotate each point \((a_i,H)=(\pm\mathrm{reach},\mathrm{rise})\) into the
+ground frame and differentiate its position to find its velocity.
+
+\[
+ \begin{aligned}
+ y_i &= r+H\cos\beta-a_i\sin\beta, & y_{i,\theta}&=-H\sin\beta-a_i\cos\beta,\\
+ x_i &= s+H\sin\beta+a_i\cos\beta, & x_{i,\theta}&=H\cos\beta-a_i\sin\beta,\\
+ \dot y_i &= y_{i,\theta}\dot\theta, &
+ \dot x_i &= r\dot\phi+x_{i,\theta}\dot\theta .
+ \end{aligned}
+\]
+
+I use a penalty spring that compresses 1 mm under the cart's weight and a
+damper that opposes motion into the floor. I limit sliding friction linearly
+below 10 mm/s. In SI units I use
+
+\[
+ k_c=Mg/0.001,\quad c_c=2\sqrt{k_c M},\qquad
+ N_i=\begin{cases}\max(0,-k_c y_i-c_c\dot y_i)&y_i<0,\\0&y_i\ge0,\end{cases}
+ \quad F_i=-\mathrm{scrape}\,N_i\,\mathrm{clamp}(\dot x_i/0.01,-1,1).
+\]
+
+From the work \(N_i\delta y_i+F_i\delta x_i\) I add
+\(r\sum_i F_i\) to the wheel row and
+\(\sum_i(N_i y_{i,\theta}+F_i x_{i,\theta})\) to the body row.
+I include \(\tfrac12 k_c\sum_i\min(0,y_i)^2\) in the mechanical energy.
+
+I distinguish first touch (\(y_i=0\)) from rest under load. On level ground
+with 40 mm reach and 10 mm rise I get first touch at 67.20 degrees. Balancing
+\(mgl\sin\theta\) against \(-N_i y_{i,\theta}\) takes 75.81 degrees and
+requires a negative wheel load. A sufficiently fast fall can carry the point
+through the floor. I use 80 mm rise with the same reach for the fall example,
+which settles at 85.64 degrees with positive wheel load. During the 10 N
+push example I see negative wheel load during the fall, so I use that run
+to check contact and cutoff only.
+
+## Wheel grip
+
+I project the acceleration of the whole cart onto the tangent and normal,
+subtract gravity, the push and body contact, and obtain the forces I need at
+the two wheels together, in newtons.
+
+\[
+ \begin{aligned}
+ \mathrm{traction} &= Mr\ddot\phi+ml(\cos\beta\,\ddot\theta-\sin\beta\,\dot\theta^2)
+                       +Mg\sin\alpha-F-\sum_i F_i,\\
+ \mathrm{normal} &= Mg\cos\alpha-\sum_i N_i
+                    -ml(\sin\beta\,\ddot\theta+\cos\beta\,\dot\theta^2).
+ \end{aligned}
+\]
+
+I sample both forces at interrupt entry with the PWM already in effect and
+the push for that interrupt. I use the nominal integration substep for shaft
+friction in this calculation. I record zero for both in the supported side test.
+I assume rolling without slip throughout. For positive `normal` I compare
+`abs(traction)/normal`, the minimum friction coefficient I need, with the
+available grip. I reject a manoeuvre if this exceeds the tyre coefficient or
+`normal` reaches zero or goes negative. I model neither slip nor wheel lift.
 
 ## Motor and friction
 

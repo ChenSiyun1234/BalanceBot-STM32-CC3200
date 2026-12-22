@@ -29,5 +29,14 @@
   "onset": {"value": 1.2, "unit": "s", "source": "guess", "bounds": [0, 10]},
   "encoder_noise": {"value": 0, "unit": "count rms", "source": "guess", "bounds": [0, 2]},
   "breakaway": {"value": 0.00707, "unit": "N m", "source": "guess", "bounds": [0, 0.03]},
-  "rotor": {"value": 0, "unit": "kg m^2", "source": "not set yet: both rotors reflected through the gearbox, to be fitted from the motor test", "bounds": [0, 0.003]}
+  "rotor": {"value": 0, "unit": "kg m^2", "source": "not set yet: both rotors reflected through the gearbox, to be fitted from the motor test", "bounds": [0, 0.003]},
+  "slope": {"value": 0, "unit": "rad", "source": "level ground", "bounds": [-0.35, 0.35]},
+  "ripple": {"value": 0, "unit": "m", "source": "no ripple", "bounds": [0, 0.01]},
+  "wavelength": {"value": 0.2, "unit": "m", "source": "guess", "bounds": [0.02, 2]},
+  "bump": {"value": 0, "unit": "m", "source": "no bump", "bounds": [0, 0.02]},
+  "bump_at": {"value": 0.3, "unit": "m", "source": "guess", "bounds": [-5, 5]},
+  "bump_length": {"value": 0.05, "unit": "m", "source": "guess", "bounds": [0.01, 1]},
+  "reach": {"value": 0, "unit": "m", "source": "no body contact", "bounds": [0, 0.12]},
+  "rise": {"value": 0.01, "unit": "m", "source": "guess", "bounds": [-0.03, 0.15]},
+  "scrape": {"value": 0.3, "unit": "1", "source": "guess", "bounds": [0, 1.5]}
 }

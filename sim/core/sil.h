@@ -8,6 +8,7 @@ typedef struct {
     uint16_t flags;
     double left, right; /* actual firmware velocities, m/s */
     state_t state;      /* at interrupt entry */
+    double traction, normal;
     int16_t vx, vw, balance_out, velocity_out, ref;
 } trace_t;
 

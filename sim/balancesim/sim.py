@@ -16,7 +16,7 @@ DT = 1 / 200
 DRIVE = ((1.005, 250, 0), (6.005, 0, 0))
 BUILD = OUT / "build"
 TRACE = np.dtype([("seq", "u2"), *[(f, "i2") for f in "tilt gyro enc_a enc_b pwm_l pwm_r".split()],
-                  ("flags", "u2"), *[(f, "f8") for f in "left right phi omega theta rate".split()],
+                  ("flags", "u2"), *[(f, "f8") for f in "left right phi omega theta rate traction normal".split()],
                   *[(f, "i2") for f in "vx vw balance_out velocity_out ref".split()]], align=True)
 
 
@@ -24,7 +24,8 @@ class Params(C.Structure):
     _fields_ = [(name, C.c_double) for name in (
         "mass wheels height inertia spin radius gravity battery drop resistance gear k efficiency "
         "viscous coulomb stick fresh_delay held_delay latency tilt_bias gyro_bias tilt_noise gyro_noise "
-        "substeps force lever duration onset encoder_noise breakaway rotor").split()]
+        "substeps force lever duration onset encoder_noise breakaway rotor "
+        "slope ripple wavelength bump bump_at bump_length reach rise scrape").split()]
 
     def __init__(self, **values):
         for name, value in values.items():
@@ -40,10 +41,12 @@ class State(C.Structure):
 
 lib = C.CDLL(str(BUILD / ("plant" + EXT)))
 ptr, num, integer = C.c_void_p, C.c_double, C.c_int
+lib.plant_slope.argtypes, lib.plant_slope.restype = [C.POINTER(Params), num], num
 lib.sim_create.restype = ptr
 lib.sim_module.argtypes, lib.sim_module.restype = [ptr], ptr
 lib.sim_reset.argtypes = [ptr, C.c_char_p, State, integer, integer, integer, C.c_uint32]
 for fn, types in [(lib.sim_set, [ptr, C.POINTER(Params)]), (lib.sim_destroy, [ptr]),
+                  (lib.plant_grip, [ptr, num, num, C.POINTER(num), C.POINTER(num)]),
                   (lib.sim_motor, [C.POINTER(Params), integer, ptr, ptr, ptr]),
                   (lib.sim_step, [ptr, integer, ptr]), (lib.sim_plain, [ptr, integer, num])]:
     fn.argtypes, fn.restype = types, None
@@ -55,6 +58,14 @@ class Plant(C.Structure):
     def step(self, n=1, pwm=0):
         lib.sim_plain(C.byref(self), n, pwm)
         return self.x
+
+    def slope(self, s):
+        return lib.plant_slope(C.byref(self.p), s)
+
+    def grip(self, pwm=0):
+        traction, normal = num(), num()
+        lib.plant_grip(C.byref(self), pwm, 0, C.byref(traction), C.byref(normal))
+        return traction.value, normal.value
 
 
 def _int16(value):
