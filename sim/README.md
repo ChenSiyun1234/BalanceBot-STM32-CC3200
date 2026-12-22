@@ -34,6 +34,10 @@ across plants selected by push recovery. I use `run("drive", module="stock")`
 for the compiled-out path and `run("drive", gains={"ax_cmd_shape": 1})` to
 follow the shaped reference in `ref` (mm/s, firmware sign).
 
+I use `python -m balancesim.lqr` to [design the four gains and feed-forward](docs/control.md).
+I run `python -m balancesim.compare` to compare the shipped gains, LQR and
+two candidate reaching laws on the same plants.
+
 I guessed the loaded mass, wheel mass, mass distribution, inertias (the rotors'
 reflected inertia is still zero), rolling
 radius, charged battery voltage, drive losses, motor constants, IMU latency,

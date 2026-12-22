@@ -65,7 +65,7 @@ def _int16(value):
 
 
 def run(scenario="rest", params=None, *, steps=None, initial=None, polarity=1, seed=1, trace=True,
-        first_fresh=True, schedule=None, command_period=4, gains=None, module=None):
+        first_fresh=True, schedule=None, command_period=4, gains=None, module=None, law=None):
     """Run from power-up. A push uses the force schedule in the parameter file.
 
     Apply (arrival_s, vx, vw) or (arrival_s, letter) on the first task tick
@@ -101,6 +101,13 @@ def run(scenario="rest", params=None, *, steps=None, initial=None, polarity=1, s
         controller.command.restype = None
         controller.letter.argtypes = [C.c_char]
         controller.letter.restype = None
+        if law is not None:
+            which, kd, k1, k2 = law
+            if module != "normal" or which not in (0, 1, 2) or (which and kd <= 0):
+                raise ValueError("I need the normal module, law 0, 1 or 2 and positive kd for laws 1 and 2")
+            controller.set_law.argtypes = [integer, C.c_float, C.c_float, C.c_float]
+            controller.set_law.restype = None
+            controller.set_law(which, kd, k1, k2)
         for name, value in (gains or {}).items():
             if "\0" in name or controller.set_gain(name.encode(), _int16(value)):
                 raise ValueError(f"Unknown gain: {name}")

@@ -51,23 +51,70 @@ API void letter(uint8_t c)
     AX_CTL_Cmd();
 }
 
+static int16_t *gain(const char *name)
+{
+    if (!strcmp(name, "ax_balance_kp")) return &ax_balance_kp;
+    if (!strcmp(name, "ax_balance_kd")) return &ax_balance_kd;
+    if (!strcmp(name, "ax_velocity_kp")) return &ax_velocity_kp;
+    if (!strcmp(name, "ax_velocity_ki")) return &ax_velocity_ki;
+    if (!strcmp(name, "ax_deadzone")) return &ax_deadzone;
+#if AX_CMD_SHAPE
+    if (!strcmp(name, "ax_cmd_shape")) return &ax_cmd_shape;
+    if (!strcmp(name, "ax_cmd_accel")) return &ax_cmd_accel;
+    if (!strcmp(name, "ax_cmd_tau_ms")) return &ax_cmd_tau_ms;
+    if (!strcmp(name, "ax_ff_accel")) return &ax_ff_accel;
+    if (!strcmp(name, "ax_ff_vel")) return &ax_ff_vel;
+#endif
+    return NULL;
+}
+
+API int get_gain(const char *name)
+{
+    int16_t *value = gain(name);
+    return value ? *value : -1;
+}
+
 API int set_gain(const char *name, int16_t value)
 {
-    if (!strcmp(name, "ax_balance_kp")) ax_balance_kp = value;
-    else if (!strcmp(name, "ax_balance_kd")) ax_balance_kd = value;
-    else if (!strcmp(name, "ax_velocity_kp")) ax_velocity_kp = value;
-    else if (!strcmp(name, "ax_velocity_ki")) ax_velocity_ki = value;
-    else if (!strcmp(name, "ax_deadzone")) ax_deadzone = value;
-#if AX_CMD_SHAPE
-    else if (!strcmp(name, "ax_cmd_shape")) ax_cmd_shape = value;
-    else if (!strcmp(name, "ax_cmd_accel")) ax_cmd_accel = value;
-    else if (!strcmp(name, "ax_cmd_tau_ms")) ax_cmd_tau_ms = value;
-    else if (!strcmp(name, "ax_ff_accel")) ax_ff_accel = value;
-    else if (!strcmp(name, "ax_ff_vel")) ax_ff_vel = value;
-#endif
-    else return -1;
+    int16_t *setting = gain(name);
+    if (!setting) return -1;
+    *setting = value;
     return 0;
 }
+
+#if AX_CMD_SHAPE && !AX_SYSID_LOG
+/* I compare reaching laws only in the normal simulation module, outside the firmware. */
+static int law;
+static float slope, root_gain, integral_gain, integral;
+
+API void set_law(int which, float kd, float k1, float k2)
+{
+    law = which;
+    slope = kd;
+    root_gain = k1;
+    integral_gain = k2;
+    integral = 0;
+}
+
+static void apply_law(void)
+{
+    if (!ax_robot_move_enable) {
+        integral = 0;
+        return;
+    }
+    float linear = ax_balance_out + ax_velocity_out;
+    float s = linear / slope;
+    float sign = (s > 0) - (s < 0);
+    integral += integral_gain * sign * CONTROL_DT;
+    integral = fmaxf(-3000, fminf(3000, integral));
+    float u = root_gain * sqrtf(fabsf(s)) * sign + integral;
+    /* I keep kd*s exact so a zero correction preserves every PWM count. */
+    if (law == 2) u += linear;
+    if (u > 0) u += ax_deadzone;
+    else if (u < 0) u -= ax_deadzone;
+    left = right = (int16_t)fmaxf(-3600, fminf(3600, u));
+}
+#endif
 
 API void control(trace_t *row, int side)
 {
@@ -84,6 +131,9 @@ API void control(trace_t *row, int side)
     row->vx = ax_robot_vx;
     row->vw = ax_robot_vw;
     Balance_ControlStep(fresh);
+#if AX_CMD_SHAPE && !AX_SYSID_LOG
+    if (law) apply_law();
+#endif
     row->balance_out = ax_balance_out;
     row->velocity_out = ax_velocity_out;
 #if AX_CMD_SHAPE
