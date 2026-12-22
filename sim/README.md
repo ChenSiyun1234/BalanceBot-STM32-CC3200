@@ -43,8 +43,8 @@ I run `python -m balancesim.compare` to compare the shipped gains, LQR and
 two candidate reaching laws on the same plants.
 
 I use `python -m balancesim.getup` to check how far I can lean on a skid
-and still stand within grip. I [train a correction to the linear law](docs/learn.md)
-and compare it with the shipped gains and nominal LQR on ten tasks.
+and still stand within grip. I [tune the linear law and train a correction](docs/learn.md)
+on eleven tasks. I compare both with the shipped gains and nominal LQR.
 
 I guessed the loaded mass, wheel mass, mass distribution, inertias (the rotors'
 reflected inertia is still zero), rolling

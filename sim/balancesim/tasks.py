@@ -1,4 +1,4 @@
-"""I score ten manoeuvres on the same plants and sensor draws for each design."""
+"""I score eleven manoeuvres on the same plants and sensor draws for each design."""
 import argparse
 import json
 from pathlib import Path
@@ -32,11 +32,19 @@ def held_out(sample):
     return [(p, seed) for seed, p in enumerate(sample[200:], 1)]
 
 
+def load_gains(path):
+    data = json.loads(Path(path).read_text(encoding="utf-8"))
+    if not isinstance(data, dict) or not isinstance(data.get("gains"), dict):
+        raise argparse.ArgumentTypeError("I need a JSON file with a gains object")
+    return data["gains"]
+
+
 def episodes(plant, rng):
     p = plant
     force = p.get("force", DEFAULT["force"])
     hard = dict(p, force=np.clip(2.5*force, *SPEC["force"]["bounds"]))
     bump = dict(p, force=np.clip(4*force, *SPEC["force"]["bounds"]), lever=0)
+    late = np.clip(p.get("latency", DEFAULT["latency"]) + 0.010, *SPEC["latency"]["bounds"])
     lean = np.radians(rng.uniform(15, 42))
     contact = getup.skid(p, lean, rng.uniform(1.3, 2))
     # I redraw the foot if it exceeds the model's reach on a tall plant.
@@ -57,6 +65,7 @@ def episodes(plant, rng):
         ("fast drive", dict(scenario="drive", params=p, schedule=fast)),
         ("rough drive", dict(scenario="drive", params=rough)),
         ("slope", dict(scenario="rest", params=dict(p, slope=rng.uniform(-0.09, 0.09)))),
+        ("late push", dict(scenario="push", params=dict(p, latency=late))),
     ]
     for _, kwargs in runs:
         kwargs["seed"] = int(rng.integers(2**32))
@@ -67,7 +76,7 @@ def score(name, scenario, params, **settings):
     if scenario == "push":
         record = compare.push(params, **settings)
         settle = record["settle_s"]
-        loss = SETTLE*(UNSETTLED if settle is None else settle)
+        loss = SETTLE*(UNSETTLED if settle is None else settle) + TRAVEL*record["travel_m"]
         if name == "low battery":
             del record["peak_deg"]
         else:
@@ -141,6 +150,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--plants", type=int, default=50)
     parser.add_argument("--seed", type=int, default=7)
+    parser.add_argument("--gains", type=load_gains)
     parser.add_argument("--policy", type=Path)
     args = parser.parse_args()
     if args.seed == 7:
@@ -152,8 +162,13 @@ def main():
         sample = [(p, i) for i, p in enumerate(ensemble.plants(args.plants, args.seed), 1)]
     nominal = dict(design(), ax_cmd_shape=1)
     designs = {"shipped": dict(gains=dict(ax_cmd_shape=1)), "lqr": dict(gains=nominal)}
+    if args.gains is not None:
+        designs["tuned"] = dict(gains=args.gains)
     if args.policy:
-        designs["lqr + policy"] = dict(gains=nominal, policy=json.loads(args.policy.read_text())["weights"])
+        policy = json.loads(args.policy.read_text(encoding="utf-8"))
+        gains = policy.get("gains", nominal)
+        base = "lqr" if gains == nominal else "tuned"
+        designs[base + " + net"] = dict(gains=gains, policy=policy["weights"])
     results, report, means = {}, {}, {}
     for label, settings in designs.items():
         scores = [cost(p, settings, np.random.default_rng(seed)) for p, seed in sample]

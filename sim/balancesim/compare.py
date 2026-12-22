@@ -30,9 +30,11 @@ def failed(rows):
 
 def push(p, **settings):
     rows = run("push", p, **settings)
-    if failed(rows):
-        return dict(failed=True, peak_deg=None, settle_s=None)
     onset = round(p.get("onset", DEFAULT["onset"])/DT)
+    phi = rows["phi"][onset:]
+    travel = abs(phi - phi[0]).max()*p.get("radius", DEFAULT["radius"])
+    if failed(rows):
+        return dict(failed=True, peak_deg=None, settle_s=None, travel_m=travel)
     tilt = rows["tilt"]*0.01
     dev = tilt[onset:] - tilt[onset-round(0.5/DT):onset].mean()
     crossing = np.flatnonzero(abs(dev) > 2)
@@ -40,7 +42,8 @@ def push(p, **settings):
     if crossing.size:
         rel = (np.arange(len(dev)) - crossing[0])*DT
         settle = ensemble.REPORT["settling_time"](rel, dev)
-    return dict(failed=False, peak_deg=abs(dev).max(), settle_s=settle if np.isfinite(settle) else None)
+    return dict(failed=False, peak_deg=abs(dev).max(), settle_s=settle if np.isfinite(settle) else None,
+                travel_m=travel)
 
 
 def rest(p, **settings):
