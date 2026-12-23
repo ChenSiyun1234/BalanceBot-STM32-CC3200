@@ -2,7 +2,7 @@
 
 A four-layer board that replaces the breadboard and its jumper wires. It sits on the cart's MD220A driver board, held by that board's two pin headers and four screws, and the modules I already had plug into it from above.
 
-**Ordered on 2026-12-20.** The firmware for it builds in CI with `-DAX_BOARD=1`.
+**Ordered on 2026-12-20.** The firmware for it builds in CI with `-DAX_BOARD=1`. CI also boots that firmware on an emulated board and checks what it does to every pin against the net list here ([emu](../../emu)).
 
 <p align="center"><img src="images/top.png" width="420" alt="Front of the board: sockets for the Blue Pill, the display, the two IMUs, the flash module, Bluetooth and the ultrasonic sensor, motor and CAN connectors, two test headers">&nbsp;&nbsp;<img src="images/bottom.png" width="420" alt="Back of the board: the two current sense amplifiers with their shunts, the CAN transceiver, filters, and the sockets that plug onto the driver board"></p>
 

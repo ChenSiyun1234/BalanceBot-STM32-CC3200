@@ -210,3 +210,12 @@ The Blue Pill runs but the modules have no supply, so any pin driven high feeds 
 The flash allows VCC + 0.4 V on its inputs, so SPI and CAN must stay unconfigured until PA0 reads a battery.
 The firmware waits for more than 5 V at the battery before it sets up SPI or CAN, and lets the pins float again when the battery goes.
 The chip select pull-ups go to the MD220A 3V3 for the same reason.
+The `usb` case in [emu](../../emu) boots the build with every part switched on and no battery, and checks that none of those pins is driven.
+
+Two things it does not cover:
+
+- The Blue Pill has its own LED on PC13, through a resistor from its 3.3 V. PC13 is the flash select on this board, so on USB alone
+  the select line is tied to the Blue Pill's supply through that LED even while the firmware leaves the pin as an input.
+  With the battery on, the LED lights whenever the flash is selected.
+- The motor driver pins and the bit-banged MPU-6050 bus are driven push-pull whatever the battery does, as on the breadboard.
+  Flash and debug with the battery switched on.
