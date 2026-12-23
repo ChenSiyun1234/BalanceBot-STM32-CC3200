@@ -213,6 +213,7 @@ if (ax_velocity_enable && ax_robot_move_enable && ax_robot_vx == 0 && ax_robot_v
 - 手机装 **「Serial Bluetooth Terminal」**（Android），与 HC-05 配对、连接。
 - 指令是**单个字符、大小写不敏感**，其它字节（CR/LF 等）被忽略（`ax_control.c`）。
 - 这样你**不用反复烧录**就能在小车站着时实时改增益、切模式、捕获中值、驱动小车。
+- 用电脑也能做这些，还能看到数值：见 3.6。
 
 ### 3.3 连接 CH340 + Arduino Serial Plotter 看四通道波形
 
@@ -261,7 +262,7 @@ if (ax_velocity_enable && ax_robot_move_enable && ax_robot_vx == 0 && ax_robot_v
 | `3` velocity Kp | **200** |
 | `4` velocity Ki | **100** |
 
-> 转向环增益 **turn Kp / turn Kd 不在蓝牙可调列表里**（数组只有 4 项），只能改源码 `ax_robot.c:43-44` 重烧。
+> 转向环增益 **turn Kp / turn Kd 没有对应的按键**。在电脑上设 `tKp` / `tKd`（见 3.6），或者改源码 `ax_robot.c` 重烧。
 
 ### 3.5 OLED 布局（来自 `ax_task.c:65-97`）
 
@@ -275,6 +276,45 @@ L4:  vP:<velocityKp>   vI:<velocityKi>
 - **L1** 左：`V1`=速度环开 /`V0`=关，`T1`=转向环开 /`T0`=关（都为 0 即纯角度环）；右：`ARM` = 使能中，`FALL` = 已触发跌倒保护。
 - **L2** `A:` 是当前倾角（deg）；`M:` 是中值**原始 0.01° 值**（这是你最终要抄下来硬编码的数）。
 - **L3 / L4** 分别是角度环、速度环的增益，调参时实时变化、方便核对。
+
+### 3.6 用电脑通过蓝牙看状态、调参、录数据
+
+`tools/cart_link.py` 不用接线就能显示小车状态、按名字读写每个参数、录数据。固件要带这条链路：Keil 选 **`XTARK_ROBOT_SYSID`**（或 `balancebot_sysid`，或任何用 `AX_BT_LINK=1` 编译的目标）。3.4 的单字母指令照常可用。HC-05 同一时间只接受一个连接，用电脑前先断开手机。
+
+**配对一次。** Windows 设置 → 蓝牙和其他设备 → 添加设备 → 蓝牙 → 选 HC-05，配对码 `1234`（有的模块是 `0000`）。Windows 11 里搜不到时，把 **设备 → 蓝牙设备发现** 改成 **高级** 再搜。没装过 pyserial 就运行 `pip install pyserial`。COM 口由工具自己找；配对过多个串口设备时，`python tools/cart_link.py ports` 列出来，用 `--port COM7` 指定。
+
+| 命令 | 作用 |
+|------|------|
+| `python tools/cart_link.py watch` | 实时显示倾角、轮速、PWM、电池电压（Rev A）、中值、模式 |
+| `python tools/cart_link.py show` | 列出全部参数和上下限 |
+| `python tools/cart_link.py set vKp=2400 mid=-30 --save` | 按名字设数值；`--save` 同时存进 Flash，等于按 `W` |
+| `python tools/cart_link.py record --out run` | 录下每秒 200 个控制步，模块要改到 115200 |
+| `python tools/cart_link.py fetch --out run` | 读出 Rev A 板上闪存里的记录，两种波特率都行 |
+
+`watch` 和 `record` 运行时可以直接打字回车：`vKp=2400` 设值，`vKp` 或 `?` 查看，单个字母（`F`、`S`、`W`、`G` 等）和 3.4 一样发给小车，`quit` 结束。
+
+| 名字 | 含义 | 名字 | 含义 |
+|------|------|------|------|
+| `bKp` `bKd` | 角度环 Kp、Kd | `vSign` | 速度环符号，1 或 -1 |
+| `vKp` `vKi` | 速度环 Kp、Ki | `midcal` | 自动中值开关 |
+| `tKp` `tKd` | 转向环 Kp、Kd | `shape` `accel` `tau` | 指令整形开关、mm/s²、ms |
+| `dead` | 电机死区 | `ffA` `ffV` | 加速度前馈、速度前馈 |
+| `mid` | 中值，0.01°（每次上电都从 0 开始） | `test` | 自动测试信号，1 = 等待中或进行中 |
+| `vOn` `tOn` | 速度环、转向环开关 | | |
+
+> 辨识版固件平衡 10 秒后会自动加测试信号，车会抖。**调参前先发 `test=0`。** 发 `test=1` 会重新计 10 秒，要再录一次时不用断电。
+
+超出上下限的数值会被拒绝，车上的值不变。`record` 写出的 `run_sysid.csv` 和 `timing_capture.py` 的格式相同，`sim/` 里的工具都能直接读；当时的参数值存在旁边的 `run_params.json`。`watch --out run` 把状态存成 `run_state.csv`。
+
+**只为 `record` 做一次：把模块改到 115200。** 每秒 200 步约需 6.8 kB/s，9600 波特只有 0.96 kB/s。其他功能在 9600 下都能用。由小车自己来改：
+
+1. 关掉小车电源。
+2. 按住 HC-05 上的小按键，打开电源，继续按住 3 秒。指示灯变成慢闪。
+3. OLED 显示 `HC-05 is now at 115200 baud`。关电源，再正常打开，不按键。
+
+小车会把这个波特率存进设置页，和增益放在一起，以后上电就用它。手机和配对都不用改。同样的步骤可以改回 9600。**不带**这条链路的固件（`XTARK_ROBOT`、`XTARK_ROBOT_TIMING`）按 9600 接收，用它们之前要改回去，或者编译时设 `AX_BT_BAUD=115200`。
+
+消息格式写在 `Robot/ax_link.h` 开头。
 
 ---
 

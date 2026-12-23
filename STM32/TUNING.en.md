@@ -218,6 +218,7 @@ Build and flash the firmware to the STM32F103C8T6. Default state after flashing 
 - On the phone install **"Serial Bluetooth Terminal"** (Android), pair and connect to the HC-05.
 - Commands are **single characters, case-insensitive**; other bytes (CR/LF etc.) are ignored.
 - This lets you change gains, switch modes, capture the midpoint, and drive the cart in real time **without re-flashing**, while the cart is standing.
+- A PC can do the same and also see the values: section 3.6.
 
 ### 3.3 Connect CH340 + Arduino Serial Plotter to watch the channels
 
@@ -294,7 +295,7 @@ The command set is single-character and case-insensitive.
 | `4` velocity Ki | **100** | 20000 |
 | `5` motor dead-zone | **10** | 2000 |
 
-> The turn-loop gains **turn Kp / turn Kd are not in the Bluetooth-tunable list** (the array has only the 5 entries above). To change them, edit the source `ax_robot.c` and re-flash — or just save them along with everything else via `W` once you've set them in source (the flash config stores turn Kp/Kd too).
+> The turn-loop gains **turn Kp / turn Kd are not on the letter keys** (the array has only the 5 entries above). To change them, set `tKp` / `tKd` from a PC (section 3.6), or edit the source `ax_robot.c` and re-flash — or just save them along with everything else via `W` once you've set them in source (the flash config stores turn Kp/Kd too).
 
 ### 3.5 OLED layout — two views, toggled by `D`
 
@@ -322,6 +323,45 @@ L4:  vP:<velocityKp>  vI:<velocityKi>
 - **L2** (TUNE) `A:` is the current lean (deg); `M:` is the midpoint **raw 0.01° value** (the number you ultimately copy down / save). In the RUN view L2 shows the avoidance state and ultrasonic distance.
 - **L2 column 16 — the flash-config flag**: `L` = config **loaded** from flash at boot, `S` = a `W` **save succeeded** (read-back verified), `X` = a save **FAILED** verification.
 - **L3 / L4** (TUNE) are the angle-loop and velocity-loop gains, updating live as you tune so you can verify each change.
+
+### 3.6 Watch, tune and record from a PC over Bluetooth
+
+`tools/cart_link.py` shows the cart's state, reads and sets every tuning value by name, and records, with no cable on the cart. The cart needs firmware with the link in it: Keil target **`XTARK_ROBOT_SYSID`** (or `balancebot_sysid`, or any target built with `AX_BT_LINK=1`). The letters of section 3.4 keep working beside it. The HC-05 holds one connection at a time, so disconnect the phone first.
+
+**Pair once.** Windows Settings → Bluetooth & devices → Add device → Bluetooth → the HC-05, PIN `1234` (some modules use `0000`). If Windows 11 does not list it, set **Devices → Bluetooth devices discovery** to **Advanced** and search again. `pip install pyserial` if it is missing. The tool finds the COM port by itself; with several paired serial devices, `python tools/cart_link.py ports` lists them and `--port COM7` picks one.
+
+| Command | What it does |
+|---------|--------------|
+| `python tools/cart_link.py watch` | live tilt, wheel speeds, PWM, battery (Rev A), midpoint, modes |
+| `python tools/cart_link.py show` | every parameter with its limits |
+| `python tools/cart_link.py set vKp=2400 mid=-30 --save` | set values by name; `--save` also stores them like `W` |
+| `python tools/cart_link.py record --out run` | all 200 control steps a second, needs the module at 115200 |
+| `python tools/cart_link.py fetch --out run` | read the flash recorder (Rev A), at either rate |
+
+While `watch` or `record` runs, type a line and press Enter: `vKp=2400` sets a value, `vKp` or `?` shows it, a single letter (`F`, `S`, `W`, `G` ...) goes to the cart as in section 3.4, and `quit` ends it.
+
+| Name | Value | Name | Value |
+|------|-------|------|-------|
+| `bKp` `bKd` | balance Kp, Kd | `vSign` | velocity-loop sign, 1 or -1 |
+| `vKp` `vKi` | velocity Kp, Ki | `midcal` | gated auto-midpoint on/off |
+| `tKp` `tKd` | turn Kp, Kd | `shape` `accel` `tau` | command shaping on/off, mm/s², ms |
+| `dead` | motor dead-zone | `ffA` `ffV` | acceleration and velocity feed-forward |
+| `mid` | midpoint, 0.01° (0 after every power-on) | `test` | automatic test signals, 1 = due or running |
+| `vOn` `tOn` | velocity, turn loop on/off | | |
+
+> The identification target adds its own test signal after 10 s of balancing. **For tuning, send `test=0` first.** `test=1` starts the 10 s over, so a second recording needs no power cycle.
+
+A value outside its limits is refused and nothing changes. `record` writes the same `run_sysid.csv` as `timing_capture.py`, so everything in `sim/` reads it, and the parameter values beside it in `run_params.json`. `watch --out run` writes the state lines to `run_state.csv`.
+
+**Once, for `record`: set the module to 115200 baud.** 200 steps a second take about 6.8 kB/s and 9600 baud carries 0.96 kB/s. Everything else works at 9600. The cart does the change by itself:
+
+1. Switch the cart off.
+2. Hold the small button on the HC-05, switch the cart on, and keep holding for 3 s. Its LED then blinks slowly.
+3. The OLED shows `HC-05 is now at 115200 baud`. Switch off, then on, without the button.
+
+The cart saves the rate in its settings page, next to the gains, and starts with it from then on. The phone and the pairing need no change. The same steps switch back to 9600, which the firmware **without** the link needs (`XTARK_ROBOT`, `XTARK_ROBOT_TIMING`: they listen at 9600 unless they are built with `AX_BT_BAUD=115200`).
+
+The messages are described at the top of `Robot/ax_link.h`.
 
 ---
 

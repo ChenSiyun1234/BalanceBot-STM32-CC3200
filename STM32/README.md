@@ -26,6 +26,7 @@ I designed the balance control. The cascaded loop runs in the **MPU-6050 interru
 - **Cascaded balance control** — inner **angle PD** (tilt + gyro) + outer **velocity PI** (encoders) + **turn PD** (yaw rate), summed into the motor command inside `EXTI9_5_IRQHandler` (`Robot/ax_balance.c`) on every IMU interrupt, measured at 199.8 Hz. I set the IMU axis and motor signs for this cart and tuned the gains by hand: `Kp 950 / Kd 50`, `vKp 2300 / vKi 4400`.
 - **Motor dead-zone compensation** — my addition. It adds the wheels' minimum-turn PWM to every non-zero command so small corrections actually move the cart, eliminating the static-friction **limit-cycle wobble** that no Kp/Kd value can remove.
 - **Live PID tuning over Bluetooth** — the Bluetooth interface accepts single-character commands. Select a gain (`1`–`5`) and step it with `+`/`-`; flip the velocity sign live (`Y`). A 6-channel plot streams on USART1. No recompile.
+- **Two-way Bluetooth link** — in the identification build, or any build with `AX_BT_LINK=1`, the cart also answers. `tools/cart_link.py` shows tilt, wheel speeds and PWM live, reads and sets every tuning value by name, and records all 200 control steps a second as CSV, with no cable on the cart. Each message carries a CRC, and DMA does the sending, so the balance loop never waits for it. In CI the tool's requests run against this firmware on an [emulated board](../emu/README.md).
 - **Flash-persisted config** — Configuration is stored in internal flash. `W` saves the gains, dead zone, midpoint and velocity sign to the last flash page, with the valid marker written last. A **read-back check** shows `S` (saved) or `X` (failed) on the OLED, and `L` when a saved config loaded at boot. The midpoint always boots at 0, so a stale saved value can't break startup. `Z` erases.
 - **Bluetooth remote** — HC-05 SPP, single-character commands; drive `F/B/L/R/S` only set `vx`/`vw` targets while the balance loop keeps the cart upright. `L`/`R` steer through the turn loop, which `T` switches on.
 - **Ultrasonic obstacle avoidance** — my HC-SR04 driver times the echo with the DWT cycle counter, and the sensor is read about 20 times a second. Forward drive is always blocked under 20 cm. `O` enables a **scan-and-turn state machine** (`Robot/ax_avoid.c`): under 25 cm it stops the cart and commands an in-place turn to sweep the fixed sensor ±60°, then turns toward the clearest heading. It steers through the turn loop, which is off by default (`T` switches it on), and only sets the drive targets.
@@ -45,6 +46,8 @@ HC-05 on **USART2 @ 9600** (transparent SPP). Send single characters from any BT
 | **Loops/view** | `V` velocity loop · `T` turn loop · `Y` flip velocity sign · `C` auto-midpoint · `D` OLED RUN/TUNE view |
 | **Tune** | `1`–`5` select Kp / Kd / vKp / vKi / dead-zone · `+`/`-` step · `M` capture midpoint |
 | **Save** | `W` save all to flash (verified) · `Z` erase saved config |
+
+From a PC, `python tools/cart_link.py watch` shows the values and takes them by name (`vKp=2400`): [section 3.6 of the tuning guide](TUNING.en.md#36-watch-tune-and-record-from-a-pc-over-bluetooth).
 
 Full tuning procedure: **[TUNING.en.md](TUNING.en.md)** (English) · **[TUNING.md](TUNING.md)** (中文).
 
@@ -76,7 +79,7 @@ Full tuning procedure: **[TUNING.en.md](TUNING.en.md)** (English) · **[TUNING.m
 ## Build & flash
 
 1. I open `Project/xproject.uvprojx` in **Keil MDK 5.43a** with **Arm Compiler 6** and the `Keil.STM32F1xx_DFP` 2.4.1 pack (device `STM32F103CB`).
-2. I select `XTARK_ROBOT` for a regular build or `XTARK_ROBOT_TIMING` to enable `AX_TIMING_PROBE=1`, then build with **F7**. Both targets use `USE_STDPERIPH_DRIVER`, `STM32F10X_MD` and `startup_stm32f10x_md.s`.
+2. I select `XTARK_ROBOT` for a regular build, `XTARK_ROBOT_TIMING` to enable `AX_TIMING_PROBE=1`, or `XTARK_ROBOT_SYSID` for the Bluetooth link, the recording and the test signals, then build with **F7**. Both targets use `USE_STDPERIPH_DRIVER`, `STM32F10X_MD` and `startup_stm32f10x_md.s`.
 3. I flash over **SWD** (PA13/PA14) with ST-Link or CMSIS-DAP. If programming fails on long wires, I lower the SWD clock to about 1 MHz. After flashing with my ST-Link V2 the board stays silent until I press RESET once.
 
 The images are about 36 KB, so the 32 KB MDK Lite edition cannot link them. I use the free MDK Community license, which has no size limit.
@@ -89,6 +92,8 @@ I use arm-none-eabi-gcc, CMake and Ninja on PATH. From the repo root:
 - `cmake --build build`
 
 That builds the same three targets as the Keil project (`balancebot`, `balancebot_timing`, `balancebot_sysid`) as ELF, BIN and HEX in `build/`. I run this build in CI on every push; so far I have only flashed the Keil images, so the GCC ones are compile- and link-checked, not run on the cart.
+
+For the regular build with the Bluetooth link in it and no test signals, I add `-DAX_BT_LINK=1`. `-DAX_BT_BAUD=115200` is for a module that already runs at that rate.
 
 ### Measuring loop timing
 
