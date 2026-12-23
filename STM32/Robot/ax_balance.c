@@ -102,6 +102,9 @@ void Balance_IMUTick(void)
         ax_robot_move_enable = 0;
         AX_MOTOR_A_SetSpeed(0);
         AX_MOTOR_B_SetSpeed(0);
+#if AX_BT_LINK
+        ax_pwm_l = ax_pwm_r = 0;
+#endif
 #if AX_USE_CURRENT
         ax_motors_on = 0;
         ax_current_ma_a = ax_current_ma_b = ax_current_flags = 0;
@@ -287,6 +290,10 @@ void Balance_ControlStep(uint8_t fresh)
     AX_MOTOR_B_SetSpeed((int16_t)wheel_pwm_r);    /* co-rotate AND a forward lean drives them forward (catch) */
 #if AX_USE_CURRENT
     ax_motors_on = motors_on;
+#endif
+#if AX_BT_LINK
+    ax_pwm_l = (int16_t)wheel_pwm_l;
+    ax_pwm_r = (int16_t)wheel_pwm_r;
 #endif
     AX_SYSID_RECORD(fresh, ax_balance_angle, ax_balance_gyro, enc_a, enc_b, wheel_pwm_l, wheel_pwm_r, motors_on)
 

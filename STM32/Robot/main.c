@@ -16,6 +16,9 @@
 #include "ax_robot.h"
 #include "ax_cfg.h"
 #include "ax_timing.h"
+#if AX_BT_LINK
+#include "ax_link.h"
+#endif
 #if AX_USE_EXTRAS
 #include "ax_vin.h"
 #endif
@@ -37,7 +40,11 @@ TaskHandle_t StartTask_Handler = NULL;
 void Start_Task(void *pvParameters);
 
 #define CONTROL_TASK_PRIO	5
+#if AX_BT_LINK
+#define CONTROL_STK_SIZE	320     /* it formats and reads the Bluetooth messages as well */
+#else
 #define CONTROL_STK_SIZE	256
+#endif
 TaskHandle_t Control_Task_Handle = NULL;
 void Control_Task(void *pvParameters);
 
@@ -84,7 +91,11 @@ int main(void)
 	AX_LED_Init();
 
 	AX_UART1_Init(230400);                    /* debug printf */
-	AX_UART2_Init(9600);                      /* HC-05 Bluetooth (HC-05 default UART baud) */
+#if AX_BT_LINK
+	AX_UART2_Init(ax_bt_baud);                /* HC-05 Bluetooth, at the rate its setup below has saved */
+#else
+	AX_UART2_Init(AX_BT_BAUD);                /* HC-05 Bluetooth (9600 unless the module was changed) */
+#endif
 
 	AX_URSC_Init();                           /* HC-SR04 (TRIG PB0 / ECHO PA12) */
 
@@ -92,6 +103,10 @@ int main(void)
 	AX_ENCODER_B_Init();
 
 	OLED_Init();
+
+#if AX_BT_LINK
+	AX_LINK_SetupModule();                    /* only acts on an HC-05 started with its button held */
+#endif
 
 #if AX_TIMING_PROBE
 	AX_TIMING_Init();

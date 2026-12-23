@@ -34,7 +34,7 @@ def build():
         ("plant", ["core/plant.c", "core/sil.c"]),
         ("stock", firmware + ["-DAX_CMD_SHAPE=0"]),
         ("normal", shaped),
-        ("sysid", shaped + ["-DAX_SYSID_LOG=1", "-DAX_SYSID_EXCITE=1"]),
+        ("sysid", shaped + ["-DAX_SYSID_LOG=1", "-DAX_SYSID_EXCITE=1", "-DAX_BT_LINK=0"]),
     ]:
         target = out / (name + EXT)
         subprocess.run(cc + flags + sources + link + ["-o", str(target)], cwd=ROOT, check=True)

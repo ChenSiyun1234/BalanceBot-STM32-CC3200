@@ -17,7 +17,7 @@
  *    and two slow ramps, to measure the motors on their own.
  * The automatic tests are one-shot. While balancing before or after them, send G for
  * +250, 0, -250, 0 mm/s (3 s each). This skips any pending automatic test. S cancels.
- * Writing ax_sysid_test cancels the automatic tests (0) or makes them due again (1).
+ * Over the Bluetooth link, test=0 cancels the automatic tests and test=1 makes them due again.
  * Flash recording uses the same sample without requiring live serial output.
  */
 #ifndef AX_SYSID_H
@@ -55,6 +55,11 @@ extern volatile int16_t ax_sysid_test;   /* 1 = an automatic test is due or runn
 #if AX_SYSID_LOG
 void AX_SYSID_PrintSamples(void);
 #define AX_SYSID_Drain() AX_SYSID_PrintSamples();
+#if AX_BT_LINK
+/* The Bluetooth link takes samples here instead of having them printed. One consumer at a time. */
+uint8_t AX_SYSID_Take(AX_SYSID_Sample *sample);   /* 0 = none waiting */
+uint16_t AX_SYSID_Dropped(void);
+#endif
 #else
 #define AX_SYSID_Drain()
 #endif
@@ -304,6 +309,20 @@ static void AX_SYSID_Record(uint8_t fresh, int16_t tilt, int16_t gyro, int16_t e
     AX_SYSID_Record((fresh), (tilt), (gyro), (enc_a), (enc_b), (int16_t)(pwm_l), (int16_t)(pwm_r), (motors_on));
 
 #if AX_SYSID_LOG
+#if AX_BT_LINK
+uint8_t AX_SYSID_Take(AX_SYSID_Sample *sample)
+{
+    uint32_t tail = ax_sysid_tail;
+
+    if (tail == ax_sysid_head) return 0;
+    *sample = ax_sysid_samples[tail & (AX_SYSID_CAPACITY - 1u)];
+    ax_sysid_tail = tail + 1u;
+    return 1;
+}
+
+uint16_t AX_SYSID_Dropped(void) { return (uint16_t)ax_sysid_dropped; }
+#endif
+
 void AX_SYSID_PrintSamples(void)
 {
     static uint32_t reported_drops;

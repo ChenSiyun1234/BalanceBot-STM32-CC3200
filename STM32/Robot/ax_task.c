@@ -24,8 +24,11 @@
 #include "ax_vin.h"
 #endif
 
-#if AX_USE_EXTRAS
+#if AX_USE_EXTRAS || AX_BT_LINK
 static volatile uint16_t vin_mv;
+#endif
+#if AX_BT_LINK
+#include "ax_link.h"
 #endif
 #if AX_USE_FLASH || AX_USE_ICM42688
 #include "ax_spi.h"
@@ -135,6 +138,9 @@ void Control_Task(void* parameter)
 #if AX_USE_FLASH
 		if (ax_log_state == LOG_DUMPING)
 		{
+#if AX_BT_LINK
+			if (!AX_LINK_Fetching())
+#endif
 			dump_log();
 			AX_TIMING_Drain()
 		}
@@ -159,9 +165,15 @@ void Control_Task(void* parameter)
 		       (int)ax_velocity_out,
 		       (int)ax_turn_out);
 		AX_TIMING_Drain()
-		AX_SYSID_Drain()
+#if AX_BT_LINK
+		if (!AX_LINK_TakesLog())
+#endif
+		{ AX_SYSID_Drain() }
 #if AX_USE_FLASH
 		}
+#endif
+#if AX_BT_LINK
+		AX_LINK_Tick(vin_mv);
 #endif
 #if AX_USE_EXTRAS
 		phase = (phase + 1) % 50;
@@ -205,7 +217,12 @@ void Disp_Task(void* parameter)
 		TickType_t now = xTaskGetTickCount();
 		if (now - last_read >= configTICK_RATE_HZ)
 		{
+#if AX_BT_LINK
+			vin_mv = AX_VIN_ReadMillivolts();
+			tenths = (vin_mv + 50u) / 100u;
+#else
 			tenths = (AX_VIN_ReadMillivolts() + 50u) / 100u;
+#endif
 			last_read = now;
 		}
 #endif

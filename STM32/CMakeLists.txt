@@ -30,6 +30,15 @@ endforeach()
 # How the MPU-6050 is read: 0 bit-banged I2C, 1 I2C2 blocking, 2 I2C2 with DMA (see ax_imu_bus.h)
 set(AX_IMU_BUS 0 CACHE STRING "IMU bus mode: 0, 1 or 2")
 
+# The Bluetooth link: baud rate of the HC-05, and 1 or 0 to force the two-way link on or off
+# (by default only balancebot_sysid has it, see ax_robot.h)
+set(AX_BT_BAUD 9600 CACHE STRING "HC-05 baud rate")
+set(AX_BT_LINK "" CACHE STRING "Two-way Bluetooth link: empty for the default, 0 or 1")
+list(APPEND PART_DEFINES AX_BT_BAUD=${AX_BT_BAUD})
+if(NOT AX_BT_LINK STREQUAL "")
+    list(APPEND PART_DEFINES AX_BT_LINK=${AX_BT_LINK})
+endif()
+
 set(STDPERIPH Libraries/STM32F10x_StdPeriph_Driver)
 set(CMSIS Libraries/CMSIS/CM3)
 set(SOURCES
@@ -40,6 +49,7 @@ set(SOURCES
     Robot/ax_balance.c
     Robot/ax_task.c
     Robot/ax_control.c
+    Robot/ax_link.c
     Robot/ax_avoid.c
     Driver/ax_delay.c
     Driver/ax_led.c

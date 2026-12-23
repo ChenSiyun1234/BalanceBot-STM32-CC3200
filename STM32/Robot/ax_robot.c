@@ -81,6 +81,10 @@ int16_t  ax_ff_accel   = 450;  /* PLACEHOLDER, PWM counts per m/s^2 of reference
 int16_t  ax_ff_vel     = 0;    /* PLACEHOLDER, PWM counts per m/s of reference speed: vKp - kv, kv from the cart's motor test */
 #endif
 
+#if AX_BT_LINK
+int16_t  ax_pwm_l, ax_pwm_r;
+#endif
+
 int16_t  ax_turn_gyro;
 int16_t  ax_turn_out;
 int16_t  ax_turn_kp = 1000;
@@ -119,6 +123,7 @@ int16_t  ax_turn_kd = 5000;
 #define CFG_OFF_MID     7
 #define CFG_OFF_SIGN    8    /* velocity-loop sign (+1 / -1) */
 #define CFG_OFF_DZ      9    /* motor dead-zone */
+#define CFG_OFF_BAUD   10    /* rate of the Bluetooth module / 100, valid without the magic (link builds) */
 
 static uint16_t cfg_rd(uint32_t slot)
 {
@@ -130,10 +135,21 @@ static uint16_t cfg_rd(uint32_t slot)
    3='X' last 'W' FAILED (the flash write did not stick) */
 volatile uint8_t g_cfg_state = 0;
 
+#if AX_BT_LINK
+uint32_t ax_bt_baud = AX_BT_BAUD;
+#define CFG_PROGRAM_BAUD()  FLASH_ProgramHalfWord(CFG_ADDR + CFG_OFF_BAUD * 2, (uint16_t)(ax_bt_baud / 100))
+#else
+#define CFG_PROGRAM_BAUD()
+#endif
+
 void AX_CFG_Load(void)
 {
 	uint16_t magic = cfg_rd(CFG_OFF_MAGIC);
 
+#if AX_BT_LINK
+	uint16_t rate = cfg_rd(CFG_OFF_BAUD);
+	if (rate == 96 || rate == 1152) ax_bt_baud = rate * 100u;
+#endif
 	if (magic != CFG_MAGIC && magic != CFG_MAGIC_V1)
 		return;                              /* nothing valid stored -> keep code defaults */
 
@@ -182,6 +198,7 @@ void AX_CFG_Save(void)
 	FLASH_ProgramHalfWord(CFG_ADDR + CFG_OFF_MID   * 2, (uint16_t)ax_middle_angle);
 	FLASH_ProgramHalfWord(CFG_ADDR + CFG_OFF_SIGN  * 2, (uint16_t)(int16_t)ax_vel_sign);
 	FLASH_ProgramHalfWord(CFG_ADDR + CFG_OFF_DZ    * 2, (uint16_t)ax_deadzone);
+	CFG_PROGRAM_BAUD();
 	FLASH_ProgramHalfWord(CFG_ADDR + CFG_OFF_MAGIC * 2, CFG_MAGIC);   /* magic LAST = "all written" */
 	FLASH_Lock();
 	__enable_irq();
@@ -199,9 +216,28 @@ void AX_CFG_Erase(void)
 	__disable_irq();
 	FLASH_Unlock();
 	FLASH_ErasePage(CFG_ADDR);
+	CFG_PROGRAM_BAUD();
 	FLASH_Lock();
 	__enable_irq();
 }
+
+#if AX_BT_LINK
+/* Remember the module's rate. The first time this fills an empty slot, so the saved gains stay untouched. */
+void AX_CFG_SaveBaud(uint32_t baud)
+{
+	ax_bt_baud = baud;
+	if (cfg_rd(CFG_OFF_BAUD) == 0xFFFF)
+	{
+		__disable_irq();
+		FLASH_Unlock();
+		CFG_PROGRAM_BAUD();
+		FLASH_Lock();
+		__enable_irq();
+	}
+	else if (g_cfg_state == 1) AX_CFG_Save();   /* still the gains loaded at boot */
+	else AX_CFG_Erase();
+}
+#endif
 
 
 

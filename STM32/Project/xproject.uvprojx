@@ -429,6 +429,11 @@
               <FileType>1</FileType>
               <FilePath>..\Robot\ax_avoid.c</FilePath>
             </File>
+            <File>
+              <FileName>ax_link.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\Robot\ax_link.c</FilePath>
+            </File>
           </Files>
         </Group>
         <Group>
@@ -1118,6 +1123,11 @@
               <FileName>ax_avoid.c</FileName>
               <FileType>1</FileType>
               <FilePath>..\Robot\ax_avoid.c</FilePath>
+            </File>
+            <File>
+              <FileName>ax_link.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\Robot\ax_link.c</FilePath>
             </File>
           </Files>
         </Group>
@@ -1809,6 +1819,11 @@
               <FileType>1</FileType>
               <FilePath>..\Robot\ax_avoid.c</FilePath>
             </File>
+            <File>
+              <FileName>ax_link.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\Robot\ax_link.c</FilePath>
+            </File>
           </Files>
         </Group>
         <Group>
@@ -2498,6 +2513,11 @@
               <FileName>ax_avoid.c</FileName>
               <FileType>1</FileType>
               <FilePath>..\Robot\ax_avoid.c</FilePath>
+            </File>
+            <File>
+              <FileName>ax_link.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\Robot\ax_link.c</FilePath>
             </File>
           </Files>
         </Group>
@@ -3238,6 +3258,11 @@
               <FileName>ax_avoid.c</FileName>
               <FileType>1</FileType>
               <FilePath>..\Robot\ax_avoid.c</FilePath>
+            </File>
+            <File>
+              <FileName>ax_link.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\Robot\ax_link.c</FilePath>
             </File>
           </Files>
         </Group>

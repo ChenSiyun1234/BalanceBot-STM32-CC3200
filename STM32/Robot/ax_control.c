@@ -12,6 +12,8 @@
  *           M=capture current angle as the balance midpoint
  *   SAVE :  W=save ALL tuned values to flash (gains+midpoint+deadzone+vel-sign)   Z=erase
  *
+ * With AX_BT_LINK=1 a '$' starts a request for ax_link.c, which takes every byte up to the newline.
+ *
  * Drive commands are LATCHED and ignored while an avoidance maneuver runs. Commands
  * only set targets / gains; the balance loop keeps the cart upright. (No "kill
  * balance" command on purpose - that just drops the cart; use the power switch.)
@@ -23,6 +25,9 @@
 #include "ax_avoid.h"
 #include "ax_cfg.h"
 #include "ax_sysid.h"
+#if AX_BT_LINK
+#include "ax_link.h"
+#endif
 #if AX_USE_CAN
 #include "ax_can.h"
 #endif
@@ -39,12 +44,17 @@ void AX_CTL_Cmd(void)
 	                                                                Kd 3-digit, vKp/vKi 5-digit, Z 4-digit) so no display truncation; all < int16 max */
 	uint8_t c;
 
-#if AX_USE_EXTRAS
+#if AX_BT_LINK
+	for (unsigned i = 0; i < 64 && (c = AX_UART2_GetCmd()) != 0; ++i)
+#elif AX_USE_EXTRAS
 	for (unsigned i = 0; i < 15 && (c = AX_UART2_GetCmd()) != 0; ++i)
 #else
 	while ((c = AX_UART2_GetCmd()) != 0)
 #endif
 	{
+#if AX_BT_LINK
+		if (AX_LINK_Byte(c)) continue;
+#endif
 		if (c >= 'a' && c <= 'z')
 			c = (uint8_t)(c - 32);          /* to upper-case */
 

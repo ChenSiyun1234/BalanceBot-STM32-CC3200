@@ -46,6 +46,12 @@
 #ifndef AX_CMD_SHAPE
 #define AX_CMD_SHAPE AX_SYSID_LOG
 #endif
+#ifndef AX_BT_LINK
+#define AX_BT_LINK AX_SYSID_LOG   /* two-way Bluetooth link for tools/cart_link.py, see ax_link.h */
+#endif
+#ifndef AX_BT_BAUD
+#define AX_BT_BAUD 9600           /* data rate of the HC-05: 9600 from the factory, 115200 for full-rate logs */
+#endif
 
 #define  PI           3.1416
 #define  SQRT3        1.732
@@ -166,6 +172,12 @@ extern int16_t  ax_cmd_accel;
 extern int16_t  ax_cmd_tau_ms;
 extern int16_t  ax_ff_accel;
 extern int16_t  ax_ff_vel;
+#endif
+
+#if AX_BT_LINK
+extern uint32_t ax_bt_baud;              /* rate in use on USART2 */
+void AX_CFG_SaveBaud(uint32_t baud);
+extern int16_t  ax_pwm_l, ax_pwm_r;   /* what the motors got in the last control step */
 #endif
 
 extern int16_t  ax_turn_gyro;
