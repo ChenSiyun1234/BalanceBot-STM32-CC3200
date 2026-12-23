@@ -7,6 +7,10 @@ HC-05 Bluetooth link. After the HC-05 is paired, Windows exposes it as a
 serial COM port; this app sends single-character control commands
 (F / B / L / R / S + a speed digit) that the robot's STM32 firmware parses.
 
+Firmware built with AX_BT_LINK=1 also answers: the window then shows the cart's
+state and every tuning value, which can be typed over and saved in the cart. That
+part of the protocol is tools/cart_link.py in this repository.
+
 This is the companion "remote" to the embedded firmware — it demonstrates the
 software side (GUI, keyboard input, serial/Bluetooth I/O, a clean command
 protocol) of the same project.
@@ -22,9 +26,12 @@ Controls
   W / Up    forward      A / Left   turn left
   S / Down  backward     D / Right  turn right
   Space     stop         + / -      speed up / down (0-9)
+  Enter     in a tuning field: send the value
 ============================================================================
 """
 import argparse
+from pathlib import Path
+import sys
 
 # --- Command protocol: one ASCII char per action (matches the firmware) ---
 COMMANDS = {
@@ -43,15 +50,34 @@ class BalanceBotLink:
         self.port = port
         self.baud = baud
         self.ser = None
+        self.cart = None         # cart_link.CartLink once the firmware has answered
         self.sim = True          # True until a real port is open
         self.log = []            # commands sent (used in simulation / tests)
         if port:
             try:
                 import serial   # pyserial
-                self.ser = serial.Serial(port, baud, timeout=1)
+                self.ser = serial.Serial(port, baud, timeout=0.02, write_timeout=2)
                 self.sim = False
             except Exception as exc:  # pyserial missing or port unavailable
                 print(f"[sim] could not open {port} ({exc}); running in simulation mode")
+        if self.ser is not None:
+            self.connect()
+
+    def connect(self):
+        """Ask the firmware for its tuning values. Without an answer only the letters are used."""
+        sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
+        try:
+            from cart_link import CartLink, LinkError
+        except ImportError:      # this file was copied without the rest of the repository
+            return
+        cart = CartLink(self.ser)
+        try:
+            cart.connect(attempts=3)
+        except LinkError:
+            print("The firmware sends nothing back, so this window only drives.")
+            return
+        cart.wanted = {"state": 5}
+        self.cart = cart
 
     def send(self, cmd, speed=None):
         """Send a command char (optionally with a 0-9 speed digit). Returns bytes sent."""
@@ -70,9 +96,70 @@ class BalanceBotLink:
     def close(self):
         try:
             self.send("S")          # safety: stop before disconnecting
+            if self.cart is not None:
+                self.cart.stop()
         finally:
             if self.ser is not None:
                 self.ser.close()
+
+
+def tuning_panel(root, cart, status):
+    """The cart's state, and one field per tuning value."""
+    import tkinter as tk
+    from cart_link import FLAGS, SETTINGS, STREAMS, LinkError
+
+    live = tk.StringVar(value="waiting for the cart ...")
+    tk.Label(root, textvariable=live, font=("Consolas", 9), justify="left").pack(pady=(8, 4))
+    table = tk.Frame(root)
+    table.pack(padx=8)
+    fields = {}
+
+    def change(name):
+        try:
+            value = cart.request(name, int(fields[name].get())).value
+            status.set(f"{name} = {value}")
+        except (LinkError, ValueError) as exc:
+            status.set(str(exc)[:44])
+        show(name)
+        root.focus_set()
+
+    def show(name):
+        fields[name].delete(0, "end")
+        fields[name].insert(0, cart.params[name].value)
+
+    def save():
+        try:
+            cart.save()
+            status.set("saved in the cart")
+        except LinkError as exc:
+            status.set(str(exc)[:44])
+
+    for i, name in enumerate(name for name in cart.params if name not in STREAMS):
+        tk.Label(table, text=name, width=7, anchor="e").grid(row=i // 3, column=i % 3 * 2)
+        fields[name] = tk.Entry(table, width=7)
+        fields[name].grid(row=i // 3, column=i % 3 * 2 + 1, pady=2)
+        fields[name].bind("<Return>", lambda event, name=name: change(name))
+        show(name)
+    tk.Button(root, text="Save in the cart", command=save).pack(pady=6)
+
+    def poll():
+        try:
+            events = cart.poll()
+        except OSError as exc:
+            status.set("connection lost")
+            live.set(str(exc)[:60])
+            return
+        for event in events:
+            if event.kind == "T":
+                s = event.data
+                battery = f"{s.vin_mv / 1000:5.2f} V" if s.vin_mv else "   -"
+                live.set(f"tilt {s.tilt / 100:+6.2f} deg   rate {s.gyro * 0.061:+7.1f} deg/s\n"
+                         f"speed {s.vel_l:+5d} {s.vel_r:+5d} mm/s   battery {battery}\n"
+                         f"pwm {s.pwm_l:+5d} {s.pwm_r:+5d}   settings: {SETTINGS[s.flags >> 6 & 3]}\n"
+                         + " ".join(name for bit, name in FLAGS.items() if s.flags & bit))
+        root.after(50, poll)
+
+    poll()
 
 
 def run_gui(port=None):
@@ -83,7 +170,7 @@ def run_gui(port=None):
 
     root = tk.Tk()
     root.title("BalanceBot Remote")
-    root.geometry("340x340")
+    root.geometry("340x340" if link.cart is None else "380x640")
     root.resizable(False, False)
 
     conn = "CONNECTED  " + port if not link.sim else "SIMULATION (no serial port)"
@@ -117,14 +204,20 @@ def run_gui(port=None):
     tk.Button(spd, text="speed  +", command=lambda: change_speed(+1)).grid(row=0, column=1, padx=6)
 
     # --- keyboard bindings ---
+    def typing(event):           # keys typed into a tuning field must not drive the cart
+        return isinstance(event.widget, tk.Entry)
+
     keymap = {"w": "forward", "Up": "forward", "s": "backward", "Down": "backward",
               "a": "left", "Left": "left", "d": "right", "Right": "right",
               "space": "stop"}
     for key, name in keymap.items():
-        root.bind(f"<{key}>", lambda e, n=name: act(n))
-    root.bind("<plus>", lambda e: change_speed(+1))
-    root.bind("<minus>", lambda e: change_speed(-1))
-    root.bind("<KeyPress-equal>", lambda e: change_speed(+1))
+        root.bind(f"<{key}>", lambda e, n=name: act(n) if n == "stop" or not typing(e) else None)
+    root.bind("<plus>", lambda e: None if typing(e) else change_speed(+1))
+    root.bind("<minus>", lambda e: None if typing(e) else change_speed(-1))
+    root.bind("<KeyPress-equal>", lambda e: None if typing(e) else change_speed(+1))
+
+    if link.cart is not None:
+        tuning_panel(root, link.cart, status)
 
     tk.Label(root, text="Keys: WASD / arrows · Space = stop · +/- speed",
              fg="#666", font=("Segoe UI", 8)).pack(side="bottom", pady=6)

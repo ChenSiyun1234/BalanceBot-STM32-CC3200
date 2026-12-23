@@ -1,6 +1,6 @@
 # BalanceBot Remote Controller
 
-A Python (Tkinter) desktop remote that drives a self-balancing two-wheel robot over its HC-05 Bluetooth link by streaming single-letter drive commands to the robot's STM32 firmware.
+A Python (Tkinter) desktop remote that drives a self-balancing two-wheel robot over its HC-05 Bluetooth link by streaming single-letter drive commands to the robot's STM32 firmware. With firmware that answers, the same window shows the robot's state and edits its tuning values.
 
 ## Overview
 
@@ -28,6 +28,7 @@ Desktop controller showing the connection banner, status line, on-screen D-pad, 
 - Full keyboard control: `WASD` and arrow keys for direction, `Space` to stop, `+` / `-` (and `=`) to change speed.
 - Single-character command protocol decoupled from the UI, implemented in the reusable `BalanceBotLink` class.
 - A speed digit `0`-`9` sent after each direction command (the current value defaults to `5`).
+- Live state and tuning, when the firmware was built with the Bluetooth link (`AX_BT_LINK=1`, for example the Keil target `XTARK_ROBOT_SYSID`): tilt, wheel speeds, PWM, battery and modes five times a second, one field per tuning value (type, then `Enter`), and a button that saves them in the robot. Keys typed into a field do not drive. The names are explained in the [tuning guide](../STM32/TUNING.en.md#36-watch-tune-and-record-from-a-pc-over-bluetooth).
 - No-hardware simulation fallback: runs and logs commands with no `pyserial` and no serial port, so the logic is testable and the app demos offline.
 - Connection state surfaced in the UI: a green "CONNECTED" banner with the port name, or an amber "SIMULATION (no serial port)" banner.
 - Safety stop on disconnect: the link sends `S` (stop) before closing the serial port, so the robot does not keep driving if the window is closed.
@@ -107,6 +108,8 @@ Inside `balancebot_controller.py`:
 | `BalanceBotLink` | class | Owns the serial port; provides `send()` and `close()`; falls back to simulation when no port / no `pyserial`. |
 | `BalanceBotLink.send(cmd, speed=None)` | method | Validates and encodes a command, writes to the port or to the in-memory log; returns the bytes sent. |
 | `BalanceBotLink.close()` | method | Sends a safety `S` then closes the port. |
+| `BalanceBotLink.connect()` | method | Asks the firmware for its tuning values through `tools/cart_link.py`. Without an answer the window only drives. |
+| `tuning_panel(root, cart, status)` | function | The state lines, the tuning fields and the save button. |
 | `run_gui(port=None)` | function | Builds the Tkinter window, D-pad, speed controls, key bindings, and status line. |
 | `selftest()` | function | Headless check of the command protocol (no GUI, no hardware). |
 | `__main__` block | CLI | Parses `--port` and `--selftest`; dispatches to `selftest()` or `run_gui()`. |
@@ -131,7 +134,7 @@ Encoding rules, as enforced by `BalanceBotLink.send`:
 - If `speed` is given, the payload is the command char immediately followed by the digit (for example `F5`), encoded as ASCII.
 - `send()` returns the exact `bytes` object it sent, which is what the self-test asserts against (for example `link.send("F", 5)` returns `b"F5"` and `link.send("F")` returns `b"F"`).
 
-The protocol is request-only. There is no response message defined in this app; the firmware acts on each character as it arrives. In simulation mode the "response" is observational only: the payload string is appended to `BalanceBotLink.log` so tests and demos can inspect what would have been transmitted.
+These letters get no response; the firmware acts on each character as it arrives. The two-way messages behind the tuning panel are a separate protocol, described in `STM32/Robot/ax_link.h`. In simulation mode the "response" is observational only: the payload string is appended to `BalanceBotLink.log` so tests and demos can inspect what would have been transmitted.
 
 In the GUI, the current speed (`state["speed"]`, default `5`, clamped to `0`-`9`) is sent with every direction press, so a forward press at speed 7 sends `F7`. The stop button and the `Space` key send the stop command through the same `act("stop")` path, which includes the current speed digit (for example `S5`); the firmware stops on the `S`.
 
@@ -179,10 +182,10 @@ Command-line flags (parsed in the `__main__` block via `argparse`):
 
 In-code constants and defaults:
 
-- Baud rate defaults to `9600` (the `baud` argument of `BalanceBotLink.__init__`). It is not exposed as a CLI flag; change it in code if your firmware uses a different rate.
-- Serial read timeout is `1` second (passed to `serial.Serial(..., timeout=1)`).
+- Baud rate defaults to `9600` (the `baud` argument of `BalanceBotLink.__init__`). It is not exposed as a CLI flag; change it in code if your firmware uses a different rate. Over Bluetooth the PC side of this setting has no effect: the module's own rate counts.
+- Serial read timeout is `0.02` seconds, so that the window stays responsive while the robot reports.
 - The initial GUI speed is `5` (`state = {"speed": 5}`), clamped to the inclusive range `0`-`9` by `change_speed`.
-- The window is fixed at `340x340` and non-resizable.
+- The window is fixed at `340x340`, or `380x640` with the tuning panel, and non-resizable.
 
 Connecting to hardware (Windows / HC-05):
 
@@ -210,7 +213,7 @@ On success it prints the ordered list of simulated commands and `SELFTEST OK - c
 
 ## Deployment / install notes
 
-- No packaging or install is required: copy `balancebot_controller.py` and run it with a Python 3 interpreter.
+- No packaging or install is required: copy `balancebot_controller.py` and run it with a Python 3 interpreter. The tuning panel also needs `tools/cart_link.py` and `tools/timing_capture.py` from this repository, at the same relative path.
 - The only optional dependency is `pyserial` (`pip install pyserial`), and only for real-hardware use. Everything else is in the Python standard library.
 - The GUI relies on `tkinter`, which is bundled with the standard Windows and macOS CPython installers. On some Linux distributions you may need to install it separately (for example `sudo apt install python3-tk`).
 - This controller is the consumer side of the link. The robot must be running its STM32 firmware and have the HC-05 paired before the app can do anything useful against hardware.
