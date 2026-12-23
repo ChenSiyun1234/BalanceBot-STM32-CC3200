@@ -65,6 +65,9 @@ static int16_t *gain(const char *name)
     if (!strcmp(name, "ax_ff_accel")) return &ax_ff_accel;
     if (!strcmp(name, "ax_ff_vel")) return &ax_ff_vel;
 #endif
+#if AX_SYSID_EXCITE
+    if (!strcmp(name, "ax_sysid_test")) return (int16_t *)&ax_sysid_test;
+#endif
     return NULL;
 }
 

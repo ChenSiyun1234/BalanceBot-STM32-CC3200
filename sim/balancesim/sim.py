@@ -81,8 +81,8 @@ def run(scenario="rest", params=None, *, steps=None, initial=None, polarity=1, s
         policy=None):
     """Run from power-up. A push uses the force schedule in the parameter file.
 
-    Apply (arrival_s, vx, vw) or (arrival_s, letter) on the first task tick
-    at or after arrival. sysid_drive sends G unless a schedule is supplied.
+    Apply (arrival_s, vx, vw), (arrival_s, letter) or (arrival_s, "name=value") on the
+    first task tick at or after arrival. sysid_drive sends G unless a schedule is supplied.
     command_period counts interrupts. Use 1 for direct interrupt updates.
     """
     length = {"rest": 1000, "push": 1200, "motor": 6701, "prbs": 14000, "drive": 2004,
@@ -143,7 +143,11 @@ def run(scenario="rest", params=None, *, steps=None, initial=None, polarity=1, s
             if tick >= n:
                 break
             lib.sim_step(s, tick-start, rows[start:].ctypes.data if trace else None)
-            if len(command) == 1:
+            if len(command) == 1 and "=" in command[0]:
+                name, value = command[0].split("=")
+                if controller.set_gain(name.encode(), _int16(int(value))):
+                    raise ValueError(f"Unknown gain: {name}")
+            elif len(command) == 1:
                 controller.letter(command[0].encode("ascii"))
             else:
                 vx, vw = command

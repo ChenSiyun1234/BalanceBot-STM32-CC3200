@@ -90,6 +90,16 @@ def test_drive_cancel(stop):
     assert not x["vx"][i:].any()
 
 
+def test_automatic_tests_on_request():
+    x = run("prbs", steps=5000, schedule=[(12, "ax_sysid_test=0"), (14, "ax_sysid_test=1")])
+    np.testing.assert_array_equal(np.flatnonzero(x["flags"] & 4),
+                                  np.r_[np.arange(2000, 2400), np.arange(4800, 5000)])
+    # A drive test keeps the test signal waiting, then the 10 s start over.
+    x = run("sysid_drive", steps=4800, schedule=[(1, "G"), (2, "ax_sysid_test=1")])
+    np.testing.assert_array_equal(np.flatnonzero(x["flags"] & 16), np.arange(200, 2600))
+    np.testing.assert_array_equal(np.flatnonzero(x["flags"] & 4), np.arange(4600, 4800))
+
+
 def test_drive_interlocks():
     motor = run("motor", schedule=[(4, "G")])
     assert not (motor["flags"] & 16).any()

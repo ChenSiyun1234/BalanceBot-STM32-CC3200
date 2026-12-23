@@ -17,6 +17,7 @@
  *    and two slow ramps, to measure the motors on their own.
  * The automatic tests are one-shot. While balancing before or after them, send G for
  * +250, 0, -250, 0 mm/s (3 s each). This skips any pending automatic test. S cancels.
+ * Writing ax_sysid_test cancels the automatic tests (0) or makes them due again (1).
  * Flash recording uses the same sample without requiring live serial output.
  */
 #ifndef AX_SYSID_H
@@ -49,6 +50,7 @@ _Static_assert(sizeof(AX_SYSID_Sample) == 20, "flash record size");
 
 #if AX_SYSID_EXCITE
 extern volatile char ax_sysid_request;
+extern volatile int16_t ax_sysid_test;   /* 1 = an automatic test is due or running */
 #endif
 #if AX_SYSID_LOG
 void AX_SYSID_PrintSamples(void);
@@ -86,7 +88,14 @@ static uint16_t ax_sysid_signal_flags;   /* set by the test signal for the step 
 #define AX_SYSID_LEG_STEPS      600u
 
 volatile char ax_sysid_request;
+volatile int16_t ax_sysid_test = 1;
 static uint8_t ax_sysid_mode;   /* 0 waiting, 1 motor test, 2 PRBS, 3 automatic tests finished */
+
+static void AX_SYSID_Finish(void)
+{
+    ax_sysid_mode = 3;
+    ax_sysid_test = 0;
+}
 
 /* Apply the target before the velocity loop. Leave any intervening stop alone. */
 static void AX_SYSID_Drive(uint8_t fresh)
@@ -122,7 +131,7 @@ static void AX_SYSID_Drive(uint8_t fresh)
     {
         if (request != 'G' || abs(dev) >= 1000 || (ax_sysid_mode != 0 && ax_sysid_mode != 3))
             return;
-        ax_sysid_mode = 3;
+        AX_SYSID_Finish();
     }
     if (step % AX_SYSID_LEG_STEPS == 0u)
         ax_robot_vx = target[step / AX_SYSID_LEG_STEPS];
@@ -170,8 +179,16 @@ static void AX_SYSID_Signal(int16_t roll, int16_t tilt_dev, int32_t *pwm_l, int3
 
     if (imu_stale)
     {
-        ax_sysid_mode = 3;   /* Never force the motors on after losing the IMU. */
+        AX_SYSID_Finish();   /* Never force the motors on after losing the IMU. */
         return;
+    }
+    if (!ax_sysid_test)
+        ax_sysid_mode = 3;
+    else if (ax_sysid_mode == 3 && !ax_sysid_signal_flags)   /* asked for again, and no drive test running */
+    {
+        ax_sysid_mode = 0;
+        side_steps = balance_steps = 0;
+        lfsr = 0xACE1u;
     }
     switch (ax_sysid_mode)
     {
@@ -193,7 +210,7 @@ static void AX_SYSID_Signal(int16_t roll, int16_t tilt_dev, int32_t *pwm_l, int3
     case 1:
         if (roll < AX_SYSID_SIDE_ROLL && roll > -AX_SYSID_SIDE_ROLL)
         {
-            ax_sysid_mode = 3;           /* picked up: stop for good, the balance loop takes over */
+            AX_SYSID_Finish();           /* picked up: the balance loop takes over */
             break;
         }
         pwm = AX_SYSID_MotorTestPwm(n++, &done);
@@ -202,13 +219,13 @@ static void AX_SYSID_Signal(int16_t roll, int16_t tilt_dev, int32_t *pwm_l, int3
         *motors_on = 1;
         ax_sysid_signal_flags = AX_SYSID_FLAG_SIGNAL | AX_SYSID_FLAG_MOTORTEST;
         if (done)
-            ax_sysid_mode = 3;
+            AX_SYSID_Finish();
         break;
 
     case 2:
         if (!*motors_on)
         {
-            ax_sysid_mode = 3;           /* fell or was picked up */
+            AX_SYSID_Finish();           /* fell or was picked up */
             break;
         }
         if (n % AX_SYSID_CHIP_STEPS == 0u)
@@ -223,7 +240,7 @@ static void AX_SYSID_Signal(int16_t roll, int16_t tilt_dev, int32_t *pwm_l, int3
         *pwm_r += pwm;
         ax_sysid_signal_flags = AX_SYSID_FLAG_SIGNAL;
         if (++n >= 3u * AX_SYSID_LEVEL_STEPS)
-            ax_sysid_mode = 3;
+            AX_SYSID_Finish();
         break;
 
     default:
