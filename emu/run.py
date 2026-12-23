@@ -8,14 +8,18 @@ import time
 
 from decode import decode
 from pins import CASES, PARTS, check
+import talk
 
 HERE = Path(__file__).resolve().parent
+# "module" is the identification build started with the button of the Bluetooth module held.
+BOOTS = (*CASES, "module")
 
 
 def build(case, directory):
     bus = case[-1] if case.startswith("bus") else "0"
-    target = "balancebot" + ("_" + case if case in ("timing", "sysid") else "")
-    flags = [f"-DAX_USE_{p.upper()}={int(p in CASES[case])}" for p in PARTS]
+    suffix = {"timing": "_timing", "sysid": "_sysid", "link": "_sysid", "module": "_sysid"}
+    target = "balancebot" + suffix.get(case, "")
+    flags = [f"-DAX_USE_{p.upper()}={int(p in CASES.get(case, ()))}" for p in PARTS]
     subprocess.run(["cmake", "-S", HERE.parent / "STM32", "-B", directory, "-G", "Ninja",
                     "-DCMAKE_TOOLCHAIN_FILE=cmake/arm-none-eabi.cmake", "-DAX_BOARD=1",
                     f"-DAX_IMU_BUS={bus}", *flags], check=True)
@@ -30,7 +34,7 @@ DEVICES = {"gpioPortA": 0x40010800, "gpioPortB": 0x40010c00, "gpioPortC": 0x4001
            "usart3": 0x40004800, "i2c1": 0x40005400, "i2c2": 0x40005800, "dma1": 0x40020000}
 
 
-def capture(elf, out, seconds, volts):
+def capture(case, elf, out, seconds, volts):
     symbols = {}
     for line in subprocess.check_output(["arm-none-eabi-nm", "--defined-only", elf], text=True).splitlines():
         addr, kind, name = line.split(maxsplit=2)
@@ -48,6 +52,9 @@ def capture(elf, out, seconds, volts):
             for offset in (0, 4):
                 script.append(f"sysbus WriteDoubleWord {address+offset:#x} 0x44444444")
         script.append(f"board Watch {name} {address:#x}")
+    talk.write(case, Path(out) / "talk.txt")
+    script.append(f"board Bluetooth usart2 {talk.RATE.get(case, 9600)} {str(case == 'module').lower()} "
+                  f"@{out}/talk.txt @{out}/bluetooth.bin")
     # I use the SPL mask only to distinguish a floating input write from an untouched pin.
     mark = ("self.GetMachine()['sysbus.board'].Mark(self.GetRegister(0).RawValue, "
             "self.GetMachine()['sysbus'].ReadWord(self.GetRegister(1).RawValue))")
@@ -74,6 +81,7 @@ for key, addr in {reads!r}.items():
 for irq in range(60):
     if b.ReadDoubleWord(0xe000e100 + irq // 32 * 4) & (1 << (irq % 32)):
         f.write("irq%d %d\\n" % (irq, b.ReadByte(0xe000e400 + irq) >> 4))
+f.write("bt_rate %d\\n" % b.ReadWord(0x0800fc14))
 f.write("pc %d\\n" % self.Machine["sysbus.cpu"].PC.RawValue)
 f.close()
 """''')
@@ -93,7 +101,8 @@ def report(case, out, elapsed, seconds, volts):
     with (out / "writes").open() as trace:
         d = decode(trace, (out / "snapshot").read_text().splitlines())
     d.update(case=case, seconds=seconds, wall_seconds=round(elapsed, 3), volts=volts)
-    d["errors"] = check(d)
+    heard = (out / "bluetooth.bin").read_bytes()
+    d["errors"] = ([] if case == "module" else check(d)) + talk.check(case, heard)
     (out / "report.json").write_text(json.dumps(d, indent=2) + "\n")
     return d
 
@@ -105,15 +114,15 @@ def boot(case, out, elf=None, seconds=None, volts=None):
     if elf is None:
         elf = build(case, out / "build")
     if seconds is None:
-        seconds = 4 if case in ("flash", "three") else 3.5
+        seconds = talk.SECONDS.get(case, 3.5)
     start = time.monotonic()
-    capture(elf, out.resolve().as_posix(), seconds, volts)
+    capture(case, elf, out.resolve().as_posix(), seconds, volts)
     return report(case, out, time.monotonic() - start, seconds, volts)
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--case", choices=CASES, default="bus0")
+    parser.add_argument("--case", choices=BOOTS, default="bus0")
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--seconds", type=float)
     parser.add_argument("--volts", nargs=3, metavar=("PA0", "PA1", "PB1"), type=float)

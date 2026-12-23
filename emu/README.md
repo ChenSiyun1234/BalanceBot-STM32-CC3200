@@ -28,6 +28,8 @@ python -m pytest -q -rs emu/tests
 | `three` | flash, CAN and current, still on the MPU-6050 |
 | `all` | all four switches |
 | `usb` | the `all` build with the battery off: the modules have no supply, so none of their pins may be driven |
+| `link` | the identification target with all four switches, and a Bluetooth module set to 115200 baud |
+| `module` | the identification target started with the button of the Bluetooth module held |
 
 `--elf` reuses an ELF built elsewhere, `--seconds` sets the virtual time, `--volts` sets the voltage at PA0, PA1 and PB1
 (default: a 7.4 V battery behind the divider, and half the supply on both current channels).
@@ -44,6 +46,10 @@ The raw writes, the Renode script and log, and the USART1 output stay beside the
   encoder mode, baud rates.
 - Each driver got as far as working: the scheduler runs, the flash log records, CAN frames leave, the current zero is
   taken through the DMA interrupt, the ICM-42688 delivers samples to the balance interrupt.
+- The Bluetooth conversation in `talk.py`. Requests are built and answers read with `tools/cart_link.py`. `sysid` lists
+  and sets parameters at 9600 baud, with a damaged request, a value out of range and a letter in between. In `link` the
+  cart starts at the wrong rate and has to find the module's, sends every control step without a gap, then reads the
+  same steps back from the flash. `module` changes the module's rate. All other builds have to stay silent.
 
 `tests/test_pins.py` breaks one expectation at a time and checks that the mismatch is reported.
 
@@ -55,6 +61,8 @@ two devices behind GPIO chip selects, and CAN1 as far as initialisation and tran
 
 - W25Q64: JEDEC ID, read, page program, sector erase, write enable, busy time. Empty at every boot.
 - ICM-42688-P: the registers the driver uses, 200 Hz data-ready pulses on INT1, a cart standing still and level.
+- HC-05: one byte per character time at the module's own rate, framing errors when the cart uses another rate, and the
+  three AT commands the firmware uses. DMA1 channel 7 counts down at the baud rate.
 - MPU-6050: no model. The firmware retries its initialisation and carries on, so the default builds are checked for
   pins and peripherals only. The bus 2 build programs DMA1 channel 5 once the sensor has answered, which does not
   happen here.

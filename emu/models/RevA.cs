@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using Antmicro.Renode.Core;
 using Antmicro.Renode.Time;
 using Antmicro.Renode.Peripherals.Bus;
+using Antmicro.Renode.Peripherals.UART;
 
 namespace Antmicro.Renode.Peripherals.Miscellaneous
 {
@@ -43,6 +44,69 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
         public void Close()
         {
             log.Close();
+            radio.Close();
+        }
+
+        // An HC-05 on USART2. With the button held at power-on it takes AT commands at 38400 baud.
+        public void Bluetooth(IUART uart, int rate, bool button, string talk, string heard)
+        {
+            var bus = machine.SystemBus;
+            port = uart;
+            command = button ? "" : null;
+            wire = button ? 38400 : rate;
+            radio = new FileStream(heard, FileMode.Create);
+            air = machine.ObtainManagedThread(Deliver, TimeInterval.FromMicroseconds((ulong)(10000000 / wire)), "HC-05", this);
+            uart.CharReceived += Hear;
+            // I add the framing error flag, which the UART model lacks, for the character that is read next.
+            bus.SetHookAfterPeripheralRead<ushort>((IBusPeripheral)uart, (v, o) =>
+            {
+                if(o == 0 && errors.Count > 0 && errors.Peek()) return (ushort)(v | 2);
+                if(o == 4 && errors.Count > 0) errors.Dequeue();
+                return v;
+            });
+            foreach(var line in File.ReadAllLines(talk))
+            {
+                var part = line.Split(' ');
+                machine.ScheduleAction(TimeInterval.FromMicroseconds(ulong.Parse(part[0])),
+                                       _ => Say(Convert.FromHexString(part[1])));
+            }
+        }
+
+        private void Say(byte[] data)
+        {
+            foreach(var c in data) outbox.Enqueue(c);
+            air.Start();
+        }
+
+        private bool SameRate => Math.Abs(cartBaud - wire) < wire / 30;
+
+        private void Deliver()
+        {
+            if(outbox.Count == 0)
+            {
+                air.Stop();
+                return;
+            }
+            var c = outbox.Dequeue();
+            if((uartControl & 0x2004) != 0x2004) return;
+            // At another rate the cart sees one bad character per character time of the slower side.
+            if(!SameRate && ++skipped * cartBaud < wire) return;
+            skipped = 0;
+            errors.Enqueue(!SameRate);
+            port.WriteChar(SameRate ? c : (byte)0);
+        }
+
+        private void Hear(byte c)
+        {
+            if(!SameRate) return;
+            radio.WriteByte(c);
+            if(command == null) return;
+            command += (char)c;
+            if(!command.EndsWith("\r\n")) return;
+            var reply = ++commands == 1 ? "ERROR:(0)\r\n" : command == "AT+UART?\r\n" ? "+UART:9600,0,0\r\nOK\r\n" : "OK\r\n";
+            command = "";
+            machine.ScheduleAction(TimeInterval.FromMicroseconds(5000),
+                                   _ => Say(System.Text.Encoding.ASCII.GetBytes(reply)));
         }
 
         public void Watch(IBusPeripheral device, long address)
@@ -57,7 +121,7 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
             }
             if(address == Dma)
                 bus.SetHookAfterPeripheralRead<uint>(device, (v, o) =>
-                    o == 0 ? (v & ~15u) | Get(Dma) : o == 12 ? remaining : v);
+                    o == 0 ? (v & ~15u) | Get(Dma) : o == 12 ? remaining : o == 0x84 ? Unsent : v);
             bus.SetHookBeforePeripheralWrite<uint>(device, (v, o) => { Record(address + o, v); return v; });
             bus.SetHookBeforePeripheralWrite<ushort>(device, (v, o) => { Record(address + o, v); return v; });
             bus.SetHookBeforePeripheralWrite<byte>(device, (v, o) => { Record(address + o, v); return v; });
@@ -81,6 +145,13 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
         private void Record(long addr, uint v)
         {
             log.WriteLine(addr + " " + v);
+            if(addr == Uart2 + 8) cartBaud = v == 0 ? 0 : (int)(36000000 / v);
+            if(addr == Uart2 + 12) uartControl = v;
+            if(addr == Dma + 0x84)
+            {
+                sending = v;
+                sendStart = Us;
+            }
             if(addr >= Dma && addr < Dma + 24)
             {
                 regs[addr] = v;
@@ -111,6 +182,9 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
                 }
             }
         }
+
+        // The stock DMA model hands the whole block over at once. I count channel 7 down at the baud rate.
+        private uint Unsent => (uint)Math.Max(0, sending - (double)(Us - sendStart) * cartBaud / 10000000);
 
         private uint Get(long addr) => regs.TryGetValue(addr, out var v) ? v : 0;
         private ulong Us => (ulong)machine.ElapsedVirtualTime.TimeElapsed.TotalMicroseconds;
@@ -279,7 +353,7 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
         }
 
         private const long Dma = 0x40020000, Rcc = 0x40021000, Dwt = 0xe0001000, Adc = 0x40012400,
-                           Spi = 0x40013000, Can = 0x40006400;
+                           Spi = 0x40013000, Can = 0x40006400, Uart2 = 0x40004400;
         private readonly IMachine machine;
         private readonly IManagedThread conversion, dataReady;
         private readonly Dictionary<long, uint> regs = new Dictionary<long, uint>();
@@ -289,6 +363,14 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
         private uint origin, remaining;
         private int rank, imuCommand, count, address, op;
         private bool imuSelected, flashSelected, wel;
-        private ulong busyUntil;
+        private ulong busyUntil, sendStart;
+        private readonly Queue<byte> outbox = new Queue<byte>();
+        private readonly Queue<bool> errors = new Queue<bool>();
+        private IUART port;
+        private IManagedThread air;
+        private FileStream radio;
+        private string command;
+        private int wire, cartBaud, skipped, commands;
+        private uint uartControl, sending;
     }
 }

@@ -125,6 +125,17 @@ def test_bus2(good):
     assert check(good) == ["DMA1_Channel5: unexpected peripheral 0x40005410"]
 
 
+def test_link(good):
+    good["case"] = "link"
+    assert check(good) == ["DMA1_Channel7: expected USART2_TX transfers=True",
+                           "USART2: expected TX, RX=True, 115200 baud"]
+    good["transfers"].append(dict(channel="7", address="0x40004404", direction="TX"))
+    good["uart"]["USART2"]["baud"] = 36e6 / 312
+    assert check(good) == []
+    good["case"] = "all"        # the other builds only listen
+    assert "DMA1_Channel7: expected USART2_TX transfers=False" in check(good)
+
+
 def test_battery_off(good):
     good["case"] = "usb"
     for pin in ("PA1", "PB1", "PA5", "PA6", "PA7", "PA10", "PC13", "PB5", "PB8", "PB9"):

@@ -5,16 +5,20 @@ import shutil
 
 import pytest
 
-from run import CASES, boot
+from run import BOOTS, CASES, boot
 
 
 @pytest.mark.skipif(not shutil.which(os.environ.get("RENODE", "renode")),
                     reason="I need Renode 1.17.1 on PATH or in RENODE")
-@pytest.mark.parametrize("case", CASES)
+@pytest.mark.parametrize("case", BOOTS)
 def test_boot(case, tmp_path):
     out = Path(os.environ.get("EMU_OUT", tmp_path)) / case
     d = boot(case, out)
     assert not d["errors"], d["errors"]
+    if case == "module":
+        assert not d["firmware"]["xSchedulerRunning"]   # it waits for the power switch
+        assert d["firmware"]["bt_rate"] == 1152         # and will start at 115200 baud
+        return
     if case == "usb":
         assert not d["frames"] and not any(d["drivers"].get(part) for part in CASES[case])
     elif "can" in CASES[case]:

@@ -1,5 +1,12 @@
 using "platforms/cpus/stm32f103.repl"
 
+// The models time a character from these clocks.
+usart1:
+    frequency: 72000000
+
+usart2:
+    frequency: 36000000
+
 bitband: Miscellaneous.BitBanding @ sysbus <0x42000000, +0x2000000>
     peripheralBase: 0x40000000
 

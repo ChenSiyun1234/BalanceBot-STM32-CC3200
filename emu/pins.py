@@ -11,8 +11,9 @@ from contract import NETS, PARTS as COMPONENTS
 
 PARTS = ("flash", "can", "current", "icm42688")
 # "usb" is the build with every part, booted with the battery off: no module has a supply then.
+# "link" is the identification build with every part, and a Bluetooth module set to 115200 baud.
 CASES = {**{f"bus{i}": () for i in range(3)}, "timing": (), "sysid": (),
-         **{p: (p,) for p in PARTS}, "three": PARTS[:3], "all": PARTS, "usb": PARTS}
+         **{p: (p,) for p in PARTS}, "three": PARTS[:3], "all": PARTS, "usb": PARTS, "link": PARTS}
 
 HEADER = {f"U1.{i}": "P" + pin for i, pin in enumerate(BLUEPILL, 1) if pin[0] in "ABC"}
 NET = {HEADER[p]: net for net, points in NETS.items() for p in points if p in HEADER}
@@ -36,7 +37,7 @@ SIGNALS = dict(PA0="ADC1_IN0", PA1="ADC1_IN1", PB1="ADC1_IN9", PA2="USART2_TX", 
 # RM0008 DMA1 request mapping, indexed by channel.
 REQUEST = {"1": ("0x4001244c", "ADC1"), "2": ("0x4001300c", "SPI1_RX"),
            "3": ("0x4001300c", "SPI1_TX"), "4": ("0x40005810", "I2C2_TX"),
-           "5": ("0x40005810", "I2C2_RX")}
+           "5": ("0x40005810", "I2C2_RX"), "7": ("0x40004404", "USART2_TX")}
 
 
 def check(d):
@@ -45,6 +46,7 @@ def check(d):
     live, mpu, hw = case != "usb", "icm42688" not in parts, case in ("bus1", "bus2")
     icm, current, can = (live and p in parts for p in ("icm42688", "current", "can"))
     spi = live and ("flash" in parts or icm)
+    link = case in ("sysid", "link")    # the builds that answer over Bluetooth
     bad = []
     for pin, net in WIRES.items():
         if net != "-" and NET.get(pin) != net:
@@ -125,7 +127,7 @@ def check(d):
 
     used = {"GPIOA", "GPIOB", "GPIOC", "AFIO", "TIM1", "TIM2", "TIM4", "ADC1", "USART1", "USART2"}
     used.update(name for name, on in d["enabled"].items() if on)
-    if "current" in parts or case == "bus2":
+    if "current" in parts or case == "bus2" or link:
         used.add("DMA1")
     for name in sorted(used - d["first"].keys()):
         bad.append(f"{name}: missing first write")
@@ -172,6 +174,8 @@ def check(d):
     # Channel 5 is programmed once the MPU-6050 has answered, which the emulated board never does.
     if "current" in parts and REQUEST["1"][0] not in d["dma"]["1"]:
         bad.append(f"DMA1_Channel1: missing ADC1 DR {REQUEST['1'][0]}")
+    if link != any(t["channel"] == "7" for t in d["transfers"]):
+        bad.append(f"DMA1_Channel7: expected USART2_TX transfers={link}")
     pwm = d["timers"]["TIM1"]
     if not (pwm["enabled"] and pwm["moe"] and pwm["pwm"] == [1, 4] and
             pwm["psc"] == 0 and pwm["arr"] == 3599):
@@ -180,7 +184,8 @@ def check(d):
         t = d["timers"][name]
         if not t["enabled"] or t["encoder"] != 3 or t["inputs"] != [1, 2]:
             bad.append(f"{name}: expected encoder mode 3 on CH1 and CH2")
-    for name, baud, rx in [("USART1", 230400, False), ("USART2", 9600, True)]:
+    # The cart starts at 9600 and follows a module that runs at 115200.
+    for name, baud, rx in [("USART1", 230400, False), ("USART2", 115200 if case == "link" else 9600, True)]:
         u = d["uart"][name]
         if not u["enabled"] or not u["tx"] or u["rx"] != rx or abs(u["baud"] - baud) > baud / 100:
             bad.append(f"{name}: expected TX, RX={rx}, {baud} baud")
